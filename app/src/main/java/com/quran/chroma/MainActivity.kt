@@ -11,8 +11,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 
+@androidx.media3.common.util.UnstableApi
 class MainActivity : Activity() {
     private var player: ExoPlayer? = null
+    private var settings = ChromaSettings()
     private var base: Uri? = null
     private var chroma: Uri? = null
     private lateinit var status: TextView
@@ -44,7 +46,19 @@ class MainActivity : Activity() {
         button("اختيار الفيديو الأساسي") { pick(101) }
         button("اختيار الكروما") { pick(102) }
         button("معاينة الفيديو الأساسي") { base?.let { play(it) } }
-        button("معاينة الكروما") { chroma?.let { play(it) } }
+        button("معاينة الكروما") { chroma?.let { play(it, true) } }
+        button("إعدادات الكروما") {
+            val controls = ChromaSettingsView(this) { settings = it }
+            val scroll = ScrollView(this).apply { addView(controls) }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("إعدادات الكروما")
+                .setView(scroll)
+                .setPositiveButton("تطبيق") { _, _ ->
+                    chroma?.let { play(it, true) }
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
+        }
         setContentView(root)
     }
     private fun pick(code: Int) {
@@ -61,8 +75,8 @@ class MainActivity : Activity() {
         status.text = "الفيديو الأساسي: " + (if (base != null) "تم الاختيار" else "غير محدد") + "\nالكروما: " + (if (chroma != null) "تم الاختيار" else "غير محددة")
         play(uri)
     }
-    private fun play(uri: Uri) {
-        player?.apply { setMediaItem(MediaItem.fromUri(uri)); prepare(); playWhenReady = true }
+    private fun play(uri: Uri, keyed: Boolean = false) {
+        player?.apply { setMediaItem(MediaItem.fromUri(uri)); setVideoEffects(if (keyed) listOf(ChromaKeyEffect(settings.threshold, settings.softness)) else emptyList()); prepare(); playWhenReady = true }
     }
     override fun onStop() { player?.pause(); super.onStop() }
     override fun onDestroy() { player?.release(); super.onDestroy() }
