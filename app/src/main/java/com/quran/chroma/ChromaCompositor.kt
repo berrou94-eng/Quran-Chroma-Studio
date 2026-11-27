@@ -31,6 +31,7 @@ object ChromaCompositor {
                 val builder = OverlaySettings.Builder()
                 if (inputId == 0) {
                     builder.setScale(settings.scale, settings.scale)
+                    if (presentationTimeUs < settings.offsetMs.coerceAtLeast(0L) * 1000L) builder.setAlphaScale(0f)
                     builder.setBackgroundFrameAnchor(settings.x, settings.y)
                 }
                 return builder.build()
