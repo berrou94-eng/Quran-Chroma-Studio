@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "quran-image-creator": "2.1.0"
+  },
+  "devDependencies": {
+    "vite": "6.3.6"
+  }
+}
