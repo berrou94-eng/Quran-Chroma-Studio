@@ -1,0 +1,26 @@
+name: Verse creator
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'verse-creator/**'
+      - '.github/workflows/verse-creator.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: verse-creator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm run build -- --base=./
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verse-creator-web
+          path: verse-creator/dist
