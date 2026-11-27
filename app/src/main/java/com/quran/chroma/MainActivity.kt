@@ -15,6 +15,7 @@ import androidx.media3.ui.PlayerView
 class MainActivity : Activity() {
     private var player: ExoPlayer? = null
     private var settings = ChromaSettings()
+    private var exporter: VideoExporter? = null
     private var base: Uri? = null
     private var chroma: Uri? = null
     private lateinit var status: TextView
@@ -59,6 +60,31 @@ class MainActivity : Activity() {
                 .setNegativeButton("إغلاق", null)
                 .show()
         }
+        button("تصدير الفيديو") {
+            val b = base
+            val c = chroma
+            if (b == null || c == null) {
+                Toast.makeText(this, "اختر الفيديو والكروما أولاً", Toast.LENGTH_SHORT).show()
+            } else if (exporter == null) {
+                player?.pause()
+                status.text = "جارٍ تصدير الفيديو..."
+                val engine = VideoExporter(this)
+                exporter = engine
+                try {
+                    engine.export(ChromaCompositor.create(b, c, settings), { uri ->
+                        exporter = null
+                        status.text = "تم حفظ الفيديو: " + uri
+                    }, { error ->
+                        exporter = null
+                        status.text = "تعذر التصدير: " + error
+                    })
+                } catch (e: Exception) {
+                    exporter = null
+                    status.text = e.message ?: "تعذر التصدير"
+                }
+            }
+        }
+        button("إلغاء التصدير") { exporter?.cancel(); exporter = null; status.text = "تم إلغاء التصدير" }
         setContentView(root)
     }
     private fun pick(code: Int) {
@@ -79,5 +105,5 @@ class MainActivity : Activity() {
         player?.apply { setMediaItem(MediaItem.fromUri(uri)); setVideoEffects(if (keyed) listOf(ChromaKeyEffect(settings.threshold, settings.softness)) else emptyList()); prepare(); playWhenReady = true }
     }
     override fun onStop() { player?.pause(); super.onStop() }
-    override fun onDestroy() { player?.release(); super.onDestroy() }
+    override fun onDestroy() { exporter?.cancel(); player?.release(); super.onDestroy() }
 }
