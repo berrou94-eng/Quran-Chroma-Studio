@@ -1,4 +1,4 @@
-import QuranImageCreator from "quran-image-creator/esm";
+import QuranImageCreator from "quran-image-creator";
 const el=id=>document.getElementById(id);
 const out=el("out");
 el("generate").onclick=async()=>{
