@@ -16,6 +16,7 @@ class MainActivity : Activity() {
     private var player: ExoPlayer? = null
     private var settings = ChromaSettings()
     private var exporter: VideoExporter? = null
+    private var exportBitrate = 8_000_000
     private var base: Uri? = null
     private var chroma: Uri? = null
     private lateinit var status: TextView
@@ -91,6 +92,15 @@ class MainActivity : Activity() {
                 .setNegativeButton("إغلاق", null)
                 .show()
         }
+        button("جودة التصدير") {
+            val labels = arrayOf("عالية — 8 Mbps", "متوسطة — 4 Mbps", "حجم صغير — 2 Mbps")
+            val rates = intArrayOf(8_000_000, 4_000_000, 2_000_000)
+            android.app.AlertDialog.Builder(this).setTitle("معدل بت الفيديو")
+                .setSingleChoiceItems(labels, rates.indexOf(exportBitrate)) { dialog, index ->
+                    exportBitrate = rates[index]
+                    dialog.dismiss()
+                }.setNegativeButton("إلغاء", null).show()
+        }
         button("تصدير الفيديو") {
             val b = base
             val c = chroma
@@ -108,7 +118,7 @@ class MainActivity : Activity() {
                     }, { error ->
                         exporter = null
                         status.text = "تعذر التصدير: " + error
-                    })
+                    }, bitrate = exportBitrate, progress = { percent -> status.text = "جارٍ تصدير الفيديو: $percent%" })
                 } catch (e: Exception) {
                     exporter = null
                     status.text = e.message ?: "تعذر التصدير"
