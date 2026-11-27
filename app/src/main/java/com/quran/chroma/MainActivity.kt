@@ -20,6 +20,21 @@ class MainActivity : Activity() {
     private var chroma: Uri? = null
     private lateinit var status: TextView
     private lateinit var preview: PlayerView
+    private lateinit var timeline: VerseTimeline
+    private lateinit var verseImage: ImageView
+    private var showingBase = false
+    private var visibleVerse: Uri? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            val uri = if (showingBase) timeline.activeAt(player?.currentPosition ?: 0L)?.uri else null
+            if (uri != visibleVerse) {
+                visibleVerse = uri
+                verseImage.setImageURI(uri)
+            }
+            handler.postDelayed(this, 80)
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
@@ -36,7 +51,12 @@ class MainActivity : Activity() {
         }
         root.addView(title)
         preview = PlayerView(this)
-        root.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
+        timeline = VerseTimeline(this)
+        verseImage = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        val stage = FrameLayout(this)
+        stage.addView(preview, FrameLayout.LayoutParams(-1,-1))
+        stage.addView(verseImage, FrameLayout.LayoutParams(-1,-1))
+        root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         player = ExoPlayer.Builder(this).build()
         preview.player = player
         status = TextView(this).apply { text = "اختر الفيديو الأساسي والكروما"; setTextColor(Color.WHITE) }
@@ -49,6 +69,16 @@ class MainActivity : Activity() {
         button("اختيار الكروما") { pick(102) }
         button("معاينة الفيديو الأساسي") { base?.let { play(it) } }
         button("معاينة الكروما") { chroma?.let { play(it, true) } }
+        button("إضافة صورة آية عند موضع التشغيل") {
+            if (!showingBase) Toast.makeText(this,"شغّل الفيديو الأساسي أولاً",Toast.LENGTH_SHORT).show()
+            else startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                type = "image/png"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }, 103)
+        }
+        button("الخط الزمني للآيات") {
+            timeline.show({ player?.currentPosition ?: 0L }, { player?.seekTo(it) }, {})
+        }
         button("إعدادات الكروما") {
             val controls = ChromaSettingsView(this) { settings = it }
             val scroll = ScrollView(this).apply { addView(controls) }
@@ -87,6 +117,7 @@ class MainActivity : Activity() {
         }
         button("إلغاء التصدير") { exporter?.cancel(); exporter = null; status.text = "تم إلغاء التصدير" }
         setContentView(root)
+        handler.post(ticker)
     }
     private fun pick(code: Int) {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -98,13 +129,19 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == 103) {
+            timeline.add(uri, player?.currentPosition ?: 0L)
+            Toast.makeText(this,"تمت إضافة صورة الآية لمدة خمس ثوانٍ",Toast.LENGTH_SHORT).show()
+            return
+        }
         if (requestCode == 101) base = uri else if (requestCode == 102) chroma = uri else return
         status.text = "الفيديو الأساسي: " + (if (base != null) "تم الاختيار" else "غير محدد") + "\nالكروما: " + (if (chroma != null) "تم الاختيار" else "غير محددة")
         play(uri)
     }
     private fun play(uri: Uri, keyed: Boolean = false) {
+        showingBase = uri == base && !keyed
         player?.apply { setMediaItem(MediaItem.fromUri(uri)); setVideoEffects(if (keyed) listOf(ChromaKeyEffect(settings.threshold, settings.softness)) else emptyList()); prepare(); playWhenReady = true }
     }
     override fun onStop() { player?.pause(); super.onStop() }
-    override fun onDestroy() { exporter?.cancel(); player?.release(); super.onDestroy() }
+    override fun onDestroy() { handler.removeCallbacks(ticker); exporter?.cancel(); player?.release(); super.onDestroy() }
 }
