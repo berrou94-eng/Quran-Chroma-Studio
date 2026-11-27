@@ -10,6 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle verse creator
+        run: |
+          cd verse-creator
+          npm install
+          npm run build -- --base=./
+          mkdir -p ../app/src/main/assets/verse-creator
+          cp -r dist/. ../app/src/main/assets/verse-creator/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
