@@ -44,6 +44,7 @@ class MainActivity : Activity() {
         fun button(label: String, action: () -> Unit) {
             root.addView(Button(this).apply { text = label; setOnClickListener { action() } })
         }
+        button("منشئ صور الآيات") { startActivity(Intent(this, VerseCreatorActivity::class.java)) }
         button("اختيار الفيديو الأساسي") { pick(101) }
         button("اختيار الكروما") { pick(102) }
         button("معاينة الفيديو الأساسي") { base?.let { play(it) } }
