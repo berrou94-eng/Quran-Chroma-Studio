@@ -20,4 +20,4 @@ el("generate").onclick=async()=>{
  el("save").disabled=false;el("status").textContent="راجع الآية والرواية قبل الحفظ.";
  }catch(e){el("status").textContent=String(e.message||e);}finally{el("generate").disabled=false;}
 };
-el("save").onclick=()=>{out.toBlob(blob=>{if(!blob)return;const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ayah.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);},"image/png");};
+el("save").onclick=()=>{if(window.AndroidPng){window.AndroidPng.save(out.toDataURL("image/png"));return;}out.toBlob(blob=>{if(!blob)return;const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ayah.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);},"image/png");};
