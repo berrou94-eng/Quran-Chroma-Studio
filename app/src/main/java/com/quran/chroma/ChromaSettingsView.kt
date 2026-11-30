@@ -40,16 +40,16 @@ class ChromaSettingsView(context: Context, initialSettings: ChromaSettings, priv
                 }
             })
         }
-        choose("أخضر") { Color.GREEN }
-        choose("أزرق") { Color.BLUE }
-        choose("استخدام اللون المخصص") { Color.parseColor(color.text.toString()) }
-        slider("شفافية الطبقة", 100, (settings.opacity*100).toInt()) { settings.copy(opacity = it / 100f) }
-        slider("حساسية إزالة اللون", 100, (settings.threshold*100).toInt()) { settings.copy(threshold = it / 100f) }
-        slider("نعومة الحواف", 100, (settings.softness*100).toInt()) { settings.copy(softness = (it / 100f).coerceAtLeast(0.001f)) }
-        slider("حجم الكروما", 200, (settings.scale*100).toInt()) { settings.copy(scale = (it / 100f).coerceAtLeast(0.05f)) }
-        slider("الموضع الأفقي", 200, (100+settings.x*100).toInt()) { settings.copy(x = (it - 100) / 100f) }
-        slider("الموضع العمودي", 200, (100+settings.y*100).toInt()) { settings.copy(y = (it - 100) / 100f) }
-        slider("إزاحة التوقيت (100 مللي ثانية)", 200, (100+settings.offsetMs/100).toInt()) { settings.copy(offsetMs = (it - 100) * 100L) }
+        choose(context.getString(R.string.ui_green)) { Color.GREEN }
+        choose(context.getString(R.string.ui_blue)) { Color.BLUE }
+        choose(context.getString(R.string.ui_use_custom_color)) { Color.parseColor(color.text.toString()) }
+        slider(context.getString(R.string.ui_layer_opacity), 100, (settings.opacity*100).toInt()) { settings.copy(opacity = it / 100f) }
+        slider(context.getString(R.string.ui_key_sensitivity), 100, (settings.threshold*100).toInt()) { settings.copy(threshold = it / 100f) }
+        slider(context.getString(R.string.ui_edge_softness), 100, (settings.softness*100).toInt()) { settings.copy(softness = (it / 100f).coerceAtLeast(0.001f)) }
+        slider(context.getString(R.string.ui_chroma_scale), 200, (settings.scale*100).toInt()) { settings.copy(scale = (it / 100f).coerceAtLeast(0.05f)) }
+        slider(context.getString(R.string.ui_horizontal_position), 200, (100+settings.x*100).toInt()) { settings.copy(x = (it - 100) / 100f) }
+        slider(context.getString(R.string.ui_vertical_position), 200, (100+settings.y*100).toInt()) { settings.copy(y = (it - 100) / 100f) }
+        slider(context.getString(R.string.ui_timing_offset_100_ms), 200, (100+settings.offsetMs/100).toInt()) { settings.copy(offsetMs = (it - 100) * 100L) }
     }
     private fun slider(name: String, maximum: Int, initial: Int, update: (Int) -> ChromaSettings) {
         val label = TextView(context).apply { text = "$name: $initial"; setTextColor(Color.WHITE) }

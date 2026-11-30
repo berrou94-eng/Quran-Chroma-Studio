@@ -26,12 +26,18 @@ class MainActivity : Activity() {
     private lateinit var preview: PlayerView
     private lateinit var timeline: VerseTimeline
     private lateinit var verseImage: ImageView
+    private var replacing: VerseClip? = null
     private var showingBase = false
     private var visibleVerse: Uri? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
-            val uri = if (showingBase) timeline.activeAt(player?.currentPosition ?: 0L)?.uri else null
+            val active = if (showingBase) timeline.activeAt(player?.currentPosition ?: 0L) else null
+            val uri = active?.uri
+            verseImage.scaleX = active?.scale ?: 1f
+            verseImage.scaleY = verseImage.scaleX
+            verseImage.translationX = (active?.x ?: 0f) * verseImage.width/2
+            verseImage.translationY = -(active?.y ?: 0f) * verseImage.height/2
             if (uri != visibleVerse) {
                 visibleVerse = uri
                 verseImage.setImageURI(uri)
@@ -45,10 +51,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 48, 24, 24)
             setBackgroundColor(Color.rgb(16,25,20))
-            layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
+            layoutDirection = resources.configuration.layoutDirection
         }
         val title = TextView(this).apply {
-            text = "استوديو الكروما القرآنية"
+            text = this@MainActivity.getString(R.string.ui_quran_chroma_studio)
             textSize = 24f
             setTextColor(Color.rgb(212,180,119))
             gravity = Gravity.CENTER
@@ -63,57 +69,78 @@ class MainActivity : Activity() {
         root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         player = ExoPlayer.Builder(this).build()
         preview.player = player
-        status = TextView(this).apply { text = "اختر الفيديو الأساسي والكروما"; setTextColor(Color.WHITE) }
+        status = TextView(this).apply { text = this@MainActivity.getString(R.string.ui_choose_a_base_video); setTextColor(Color.WHITE) }
         root.addView(status)
         val strip = TimelineView(this, timeline, { if (showingBase) player?.currentPosition ?: 0L else 0L },
             { if (showingBase) player?.duration ?: 0L else 0L }, { if (showingBase) player?.seekTo(it) }, { saveProject() })
         root.addView(strip, LinearLayout.LayoutParams(-1, (56 * resources.displayMetrics.density).toInt()))
         val bar = LinearLayout(this)
         for ((label, action) in listOf<Pair<String, () -> Unit>>(
-            "تكبير" to { strip.zoom(.5f) }, "تصغير" to { strip.zoom(2f) },
-            "تراجع" to { timeline.undo(); saveProject() }, "إعادة" to { timeline.redo(); saveProject() })) {
+            this@MainActivity.getString(R.string.ui_zoom_in) to { strip.zoom(.5f) }, this@MainActivity.getString(R.string.ui_zoom_out) to { strip.zoom(2f) },
+            this@MainActivity.getString(R.string.ui_undo) to { timeline.undo(); saveProject() }, this@MainActivity.getString(R.string.ui_redo) to { timeline.redo(); saveProject() })) {
             bar.addView(Button(this).apply { text = label; setOnClickListener { action() } }, LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(bar)
         val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(ScrollView(this).apply { addView(tools) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        fun button(label: String, action: () -> Unit) {
-            tools.addView(Button(this).apply { text = label; setOnClickListener { action() } })
+        fun dp(value: Int) = (resources.displayMetrics.density * value).toInt()
+        var row = LinearLayout(this)
+        var count = 0
+        fun button(label: String, icon: String, action: () -> Unit) {
+            if (count++ % 2 == 0) { row = LinearLayout(this); tools.addView(row) }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(6),dp(6),dp(6),dp(6))
+                minimumHeight = dp(74)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.rgb(28,55,46)); cornerRadius = dp(12).toFloat()
+                }
+                isFocusable = true; contentDescription = label
+                setOnClickListener { action() }
+            }
+            card.addView(TextView(this).apply { text = icon; typeface = resources.getFont(R.font.material_symbols)
+                textSize = 23f; setTextColor(Color.rgb(125,218,182)); importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+            card.addView(TextView(this).apply { text = label; gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = 15f })
+            row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(dp(3),dp(3),dp(3),dp(3)) })
         }
-        button("منشئ صور الآيات") { player?.pause(); startActivityForResult(Intent(this, VerseCreatorActivity::class.java), 104) }
-        button("اختيار الفيديو الأساسي") { pick(101) }
-        button("اختيار الكروما") { pick(102) }
-        button("معاينة الفيديو الأساسي") { base?.let { play(it) } }
-        button("معاينة الكروما") { chroma?.let { play(it, true) } }
-        button("إضافة صورة آية عند موضع التشغيل") {
-            if (!showingBase) Toast.makeText(this,"شغّل الفيديو الأساسي أولاً",Toast.LENGTH_SHORT).show()
+        button(this@MainActivity.getString(R.string.ui_verse_creator), "auto_stories") { player?.pause(); startActivityForResult(Intent(this, VerseCreatorActivity::class.java), 104) }
+        button(this@MainActivity.getString(R.string.ui_base_video), "movie") { pick(101) }
+        button(this@MainActivity.getString(R.string.ui_chroma_clip), "layers") { pick(102) }
+        button(this@MainActivity.getString(R.string.ui_play_base_video), "play_arrow") { base?.let { play(it) } }
+        button(this@MainActivity.getString(R.string.ui_preview_chroma), "preview") { chroma?.let { play(it, true) } }
+        button(this@MainActivity.getString(R.string.ui_insert_verse_at_playhead), "add_photo_alternate") {
+            if (!showingBase) Toast.makeText(this,this@MainActivity.getString(R.string.ui_play_the_base_video_first),Toast.LENGTH_SHORT).show()
             else { player?.pause(); startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 type = "image/png"
                 addCategory(Intent.CATEGORY_OPENABLE)
             }, 103) }
         }
-        button("الخط الزمني للآيات") {
-            timeline.show({ player?.currentPosition ?: 0L }, { player?.seekTo(it) }, { saveProject() })
+        button(this@MainActivity.getString(R.string.ui_verse_timeline), "timeline") {
+            timeline.show({ player?.currentPosition ?: 0L }, { player?.seekTo(it) }, { saveProject() }) { clip ->
+                replacing = clip
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="image/png"; addCategory(Intent.CATEGORY_OPENABLE) },105)
+            }
         }
-        button("إعدادات الكروما") {
+        button(this@MainActivity.getString(R.string.ui_chroma_settings), "colorize") {
             val controls = ChromaSettingsView(this, settings) { settings = it }
             val scroll = ScrollView(this).apply { addView(controls) }
             android.app.AlertDialog.Builder(this)
-                .setTitle("إعدادات الكروما")
+                .setTitle(this@MainActivity.getString(R.string.ui_chroma_settings))
                 .setView(scroll)
-                .setPositiveButton("تطبيق") { _, _ ->
+                .setPositiveButton(this@MainActivity.getString(R.string.ui_apply)) { _, _ ->
                     chroma?.let { play(it, true) }
                 }
-                .setNegativeButton("إغلاق", null)
+                .setNegativeButton(this@MainActivity.getString(R.string.ui_close), null)
                 .show()
         }
-        button("معاينة جميع الطبقات") {
+        button(this@MainActivity.getString(R.string.ui_preview_all_layers), "preview") {
             val source = base
             if (source != null && exporter == null) {
                 player?.pause()
                 val engine = VideoExporter(this)
                 exporter = engine
-                status.text = "جارٍ إعداد معاينة المونتاج…"
+                status.text = this@MainActivity.getString(R.string.ui_rendering_preview)
                 try {
                     val composition = ChromaCompositor.create(this, source, chroma, settings, timeline.snapshot(), options.copy(height = 480))
                     engine.export(composition, { value ->
@@ -121,48 +148,48 @@ class MainActivity : Activity() {
                         val uri = Uri.parse(value)
                         play(uri)
                         previewFile?.delete(); previewFile = uri.path?.let { java.io.File(it) }
-                        status.text = "معاينة المونتاج"
+                        status.text = this@MainActivity.getString(R.string.ui_edit_preview)
                     }, { error -> exporter = null; status.text = error }, bitrate = 2_000_000, previewOnly = true)
                 } catch (e: Exception) { exporter = null; status.text = e.message }
             }
         }
-        button("جودة التصدير") {
+        button(this@MainActivity.getString(R.string.ui_export_settings), "high_quality") {
             showOutputSettings(this, options, exportBitrate, if (showingBase) player?.duration ?: 0L else 0L) { updated, rate ->
                 options = updated; exportBitrate = rate; saveProject()
             }
         }
-        button("تصدير الفيديو") {
+        button(this@MainActivity.getString(R.string.ui_export_video), "download") {
             val b = base
             val c = chroma
             if (b == null) {
-                Toast.makeText(this, "اختر الفيديو الأساسي أولاً", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, this@MainActivity.getString(R.string.ui_select_a_base_video_first), Toast.LENGTH_SHORT).show()
             } else if (exporter == null) {
                 player?.pause()
-                status.text = "جارٍ تصدير الفيديو..."
+                status.text = this@MainActivity.getString(R.string.ui_exporting_video)
                 val engine = VideoExporter(this)
                 exporter = engine
                 try {
                     engine.export(ChromaCompositor.create(this, b, c, settings, timeline.snapshot(), options), { uri ->
                         exporter = null
                         sharedVideo = Uri.parse(uri)
-                        status.text = "تم حفظ الفيديو"
+                        status.text = this@MainActivity.getString(R.string.ui_video_saved)
                     }, { error ->
                         exporter = null
                         status.text = "تعذر التصدير: " + error
                     }, bitrate = exportBitrate, progress = { percent -> status.text = "جارٍ تصدير الفيديو: $percent%" })
                 } catch (e: Exception) {
                     exporter = null
-                    status.text = e.message ?: "تعذر التصدير"
+                    status.text = e.message ?: this@MainActivity.getString(R.string.ui_export_failed)
                 }
             }
         }
-        button("إلغاء التصدير") { exporter?.cancel(); exporter = null; status.text = "تم إلغاء التصدير" }
-        button("مشاركة آخر فيديو") {
+        button(this@MainActivity.getString(R.string.ui_cancel_export), "close") { exporter?.cancel(); exporter = null; status.text = this@MainActivity.getString(R.string.ui_export_cancelled) }
+        button(this@MainActivity.getString(R.string.ui_share_last_export), "share") {
             sharedVideo?.let { uri ->
                 if (uri.scheme == "content") startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }, null))
-            } ?: Toast.makeText(this,"صدّر الفيديو أولاً",Toast.LENGTH_SHORT).show()
+            } ?: Toast.makeText(this,this@MainActivity.getString(R.string.ui_export_a_video_first),Toast.LENGTH_SHORT).show()
         }
         setContentView(root)
         restoreProject()
@@ -186,13 +213,16 @@ class MainActivity : Activity() {
         }
         val uri = data?.data ?: return
         runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        if (requestCode == 105) {
+            replacing?.let { timeline.replace(it,it.copy(uri=uri)); saveProject() }; replacing=null; return
+        }
         if (requestCode == 103) {
             timeline.add(uri, player?.currentPosition ?: 0L)
-            Toast.makeText(this,"تمت إضافة صورة الآية لمدة خمس ثوانٍ",Toast.LENGTH_SHORT).show()
+            Toast.makeText(this,this@MainActivity.getString(R.string.ui_verse_inserted_for_five_seconds),Toast.LENGTH_SHORT).show()
             return
         }
         if (requestCode == 101) base = uri else if (requestCode == 102) chroma = uri else return
-        status.text = "الفيديو الأساسي: " + (if (base != null) "تم الاختيار" else "غير محدد") + "\nالكروما: " + (if (chroma != null) "تم الاختيار" else "غير محددة")
+        status.text = "الفيديو الأساسي: " + (if (base != null) this@MainActivity.getString(R.string.ui_selected) else this@MainActivity.getString(R.string.ui_none)) + "\nالكروما: " + (if (chroma != null) this@MainActivity.getString(R.string.ui_selected) else this@MainActivity.getString(R.string.ui_none))
         play(uri, requestCode == 102)
     }
     private fun play(uri: Uri, keyed: Boolean = false) {
@@ -201,7 +231,7 @@ class MainActivity : Activity() {
     }
     private fun saveProject() {
         val clips = org.json.JSONArray()
-        for (clip in timeline.snapshot()) clips.put(org.json.JSONArray().put(clip.uri.toString()).put(clip.startMs).put(clip.endMs))
+        for (clip in timeline.snapshot()) clips.put(org.json.JSONArray().put(clip.uri.toString()).put(clip.startMs).put(clip.endMs).put(clip.scale.toDouble()).put(clip.x.toDouble()).put(clip.y.toDouble()))
         getSharedPreferences("editor", MODE_PRIVATE).edit()
             .putString("base", base?.toString()).putString("chroma", chroma?.toString())
             .putInt("height", options.height).putInt("fps", options.fps).putInt("volume", options.volume)
@@ -224,9 +254,9 @@ class MainActivity : Activity() {
         val clips = org.json.JSONArray(prefs.getString("clips", "[]"))
         for (i in 0 until clips.length()) {
             val row = clips.getJSONArray(i)
-            timeline.restore(VerseClip(Uri.parse(row.getString(0)), row.getLong(1), row.getLong(2)))
+            timeline.restore(VerseClip(Uri.parse(row.getString(0)), row.getLong(1), row.getLong(2),row.optDouble(3,1.0).toFloat(),row.optDouble(4,0.0).toFloat(),row.optDouble(5,0.0).toFloat()))
         }
-        base?.let { play(it); player?.pause(); status.text = "تم فتح المشروع المحفوظ" }
+        base?.let { play(it); player?.pause(); status.text = this@MainActivity.getString(R.string.ui_saved_project_opened) }
     }
     override fun onStop() { saveProject(); player?.pause(); super.onStop() }
     override fun onDestroy() { handler.removeCallbacks(ticker); exporter?.cancel(); player?.release(); previewFile?.delete(); super.onDestroy() }

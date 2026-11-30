@@ -44,6 +44,9 @@ class VerseOverlay(private val context: Context, clips: List<VerseClip>) : Bitma
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
         val bitmap = getBitmap(presentationTimeUs)
         val fit = minOf(frame.width.toFloat() / bitmap.width, frame.height.toFloat() / bitmap.height)
-        return OverlaySettings.Builder().setScale(fit, fit).build()
+        val ms = presentationTimeUs / 1000
+        val clip = ordered.lastOrNull { ms >= it.startMs && ms < it.endMs }
+        val scale = fit * (clip?.scale ?: 1f)
+        return OverlaySettings.Builder().setScale(scale,scale).setBackgroundFrameAnchor(clip?.x ?: 0f, clip?.y ?: 0f).build()
     }
 }

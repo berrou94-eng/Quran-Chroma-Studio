@@ -19,11 +19,11 @@ fun showOutputSettings(context: Context, current: OutputSettings, bitrate: Int, 
         }
     }
     val heights=listOf(0,480,720,1080,2160); val rates=listOf(0,24,25,30,60); val bits=listOf(2,4,8,16,32)
-    val height=choices("دقة الفيديو",listOf("الأصلية","480p","720p","1080p","2160p"),heights.indexOf(current.height))
-    val fps=choices("الحد الأقصى لمعدل الإطارات",listOf("الأصلي","24","25","30","60"),rates.indexOf(current.fps))
-    val bit=choices("معدل البت · Mbps",bits.map(Int::toString),bits.indexOf(bitrate/1000000))
+    val height=choices(context.getString(R.string.ui_video_resolution),listOf(context.getString(R.string.ui_original),"480p","720p","1080p","2160p"),heights.indexOf(current.height))
+    val fps=choices(context.getString(R.string.ui_frame_rate_limit),listOf(context.getString(R.string.ui_original_fps),"24","25","30","60"),rates.indexOf(current.fps))
+    val bit=choices(context.getString(R.string.ui_bitrate_mbps),bits.map(Int::toString),bits.indexOf(bitrate/1000000))
     val volumes=listOf(0,25,50,75,100,125,150,200)
-    val volume=choices("مستوى صوت التلاوة",volumes.map { "$it%" },volumes.indexOf(current.volume))
+    val volume=choices(context.getString(R.string.ui_recitation_volume),volumes.map { "$it%" },volumes.indexOf(current.volume))
     fun field(title: String, ms: Long): EditText {
         label(title)
         return EditText(context).apply {
@@ -32,7 +32,7 @@ fun showOutputSettings(context: Context, current: OutputSettings, bitrate: Int, 
             form.addView(this)
         }
     }
-    val from=field("بداية القص بالثواني",current.fromMs); val to=field("النهاية · اتركها فارغة حتى آخر الفيديو",current.toMs)
+    val from=field(context.getString(R.string.ui_trim_start_in_seconds),current.fromMs); val to=field(context.getString(R.string.ui_end_in_seconds_blank_for_full_length),current.toMs)
     val estimate=TextView(context); form.addView(estimate)
     fun seconds(input: EditText): Double? = input.text.toString().let { if(it.isBlank()) 0.0 else it.toDoubleOrNull() }
     fun size() {
@@ -49,14 +49,14 @@ fun showOutputSettings(context: Context, current: OutputSettings, bitrate: Int, 
         override fun beforeTextChanged(s: CharSequence?,start: Int,count: Int,after: Int) {}
         override fun onTextChanged(s: CharSequence?,start: Int,before: Int,count: Int) {}
     })
-    val dialog=AlertDialog.Builder(context).setTitle("خيارات التصدير").setView(ScrollView(context).apply { addView(form) })
-        .setPositiveButton("حفظ",null).setNegativeButton("إلغاء",null).create()
+    val dialog=AlertDialog.Builder(context).setTitle(context.getString(R.string.ui_export_options)).setView(ScrollView(context).apply { addView(form) })
+        .setPositiveButton(context.getString(R.string.ui_save),null).setNegativeButton(context.getString(R.string.ui_cancel),null).create()
     dialog.setOnShowListener {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val a=seconds(from); val b=seconds(to)
             if(a==null || b==null || !a.isFinite() || !b.isFinite() || a<0 || b<0 ||
                 (b>0 && b<=a) || (duration>0 && (a*1000>=duration || b*1000>duration+1))) {
-                to.error="تحقق من وقت البداية والنهاية"
+                to.error=context.getString(R.string.ui_check_start_and_end_times)
             } else {
                 save(OutputSettings(heights[height.selectedItemPosition],rates[fps.selectedItemPosition],
                     volumes[volume.selectedItemPosition],(a*1000).toLong(),(b*1000).toLong()),bits[bit.selectedItemPosition]*1000000)
