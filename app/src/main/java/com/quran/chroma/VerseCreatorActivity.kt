@@ -15,6 +15,14 @@ import java.io.File
 
 class VerseCreatorActivity : Activity() {
     private lateinit var web: WebView
+    private var chooseFile: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 206) {
+            chooseFile?.onReceiveValue(if(resultCode == RESULT_OK) data?.data?.let { arrayOf(it) } else null)
+            chooseFile=null
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
@@ -29,6 +37,16 @@ class VerseCreatorActivity : Activity() {
                 loader.shouldInterceptRequest(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 request.url.host != "appassets.androidplatform.net"
+        }
+        web.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
+                params: android.webkit.WebChromeClient.FileChooserParams): Boolean {
+                chooseFile?.onReceiveValue(null); chooseFile=callback
+                startActivityForResult(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+                    type="image/*"; addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                },206)
+                return true
+            }
         }
         web.addJavascriptInterface(Saver(), "AndroidPng")
         setContentView(web)
@@ -75,5 +93,5 @@ class VerseCreatorActivity : Activity() {
             }
         }
     }
-    override fun onDestroy() { web.removeJavascriptInterface("AndroidPng"); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { chooseFile?.onReceiveValue(null); chooseFile=null; web.removeJavascriptInterface("AndroidPng"); web.destroy(); super.onDestroy() }
 }

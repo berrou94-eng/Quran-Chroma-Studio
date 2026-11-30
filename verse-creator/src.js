@@ -3,6 +3,7 @@ const el = id => document.getElementById(id);
 const out = el("out");
 const names = "الفاتحة|البقرة|آل عمران|النساء|المائدة|الأنعام|الأعراف|الأنفال|التوبة|يونس|هود|يوسف|الرعد|إبراهيم|الحجر|النحل|الإسراء|الكهف|مريم|طه|الأنبياء|الحج|المؤمنون|النور|الفرقان|الشعراء|النمل|القصص|العنكبوت|الروم|لقمان|السجدة|الأحزاب|سبأ|فاطر|يس|الصافات|ص|الزمر|غافر|فصلت|الشورى|الزخرف|الدخان|الجاثية|الأحقاف|محمد|الفتح|الحجرات|ق|الذاريات|الطور|النجم|القمر|الرحمن|الواقعة|الحديد|المجادلة|الحشر|الممتحنة|الصف|الجمعة|المنافقون|التغابن|الطلاق|التحريم|الملك|القلم|الحاقة|المعارج|نوح|الجن|المزمل|المدثر|القيامة|الإنسان|المرسلات|النبأ|النازعات|عبس|التكوير|الانفطار|المطففين|الانشقاق|البروج|الطارق|الأعلى|الغاشية|الفجر|البلد|الشمس|الليل|الضحى|الشرح|التين|العلق|القدر|البينة|الزلزلة|العاديات|القارعة|التكاثر|العصر|الهمزة|الفيل|قريش|الماعون|الكوثر|الكافرون|النصر|المسد|الإخلاص|الفلق|الناس".split("|");
 names.forEach((name,i) => el("chapter").add(new Option(name, i+1)));
+let backdrop = null;
 let verses, loadedFont, busy = false;
 const url = asset => "https://raw.githubusercontent.com/ali-ghamdan/quran-data-resources/" + packs.revision + "/" + asset.path;
 async function getAsset(cache, asset, download) {
@@ -64,6 +65,10 @@ function render(number) {
     ctx.fillStyle=el("bg").value==="green" ? "#00ff00" : el("paper").value;
     ctx.fillRect(0,0,w,h);
   }
+  if(backdrop) {
+    const cover=Math.max(w/backdrop.width,h/backdrop.height);
+    ctx.drawImage(backdrop,(w-backdrop.width*cover)/2,(h-backdrop.height*cover)/2,backdrop.width*cover,backdrop.height*cover);
+  }
   ctx.direction="rtl"; ctx.textAlign="center"; ctx.textBaseline="alphabetic";
   const text = Array.from(lines.values(), words=>words.join(" "));
   ctx.font="100px Mushaf";
@@ -73,9 +78,16 @@ function render(number) {
   const step=above+below+22, block=step*text.length-22;
   const scale=Math.min(Math.min(w,h)*Number(el("size").value)/10000,w*.92/Math.max(...metrics.map(m=>m.width)),h*.92/block);
   ctx.fillStyle=el("ink").value;
-  ctx.translate(w/2,h*.04+(h*.92-block*scale)*Number(el("position").value)/100);
+  const contentWidth=Math.max(...metrics.map(m=>m.width))*scale;
+  const left=(w-contentWidth)*Number(el("horizontal").value)/100;
+  ctx.translate(left+contentWidth/2,h*.04+(h*.92-block*scale)*Number(el("position").value)/100);
   ctx.scale(scale,scale);
-  text.forEach((line,i)=>ctx.fillText(line,0,above+i*step));
+  if(el("shadow").checked) { ctx.shadowColor="#121212";ctx.shadowBlur=5;ctx.shadowOffsetY=3; }
+  for(const [i,line] of text.entries()) {
+    const y=above+i*step;
+    if(el("outline").checked) { ctx.lineWidth=2.5;ctx.lineJoin="round";ctx.strokeStyle="#222";ctx.strokeText(line,0,y); }
+    ctx.fillText(line,0,y);
+  }
 }
 function range() {
   const first=Number(el("verse").value), last=Number(el("last").value||first);
@@ -110,3 +122,12 @@ el("layout").onchange=()=>load(false);
 el("download").onclick=()=>load(true);
 document.querySelectorAll("input,select:not(#layout)").forEach(e=>e.oninput=preview);
 load(false);
+
+el("backdrop").onchange=async()=>{
+  try {
+    const file=el("backdrop").files[0]; if(!file) return;
+    const bitmap=await createImageBitmap(file);
+    backdrop?.close(); backdrop=bitmap; preview();
+  } catch(e) { el("status").textContent="تعذرت قراءة الخلفية"; }
+};
+el("clearBackdrop").onclick=()=>{ backdrop?.close();backdrop=null;el("backdrop").value="";preview(); };

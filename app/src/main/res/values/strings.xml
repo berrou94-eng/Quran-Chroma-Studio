@@ -33,7 +33,6 @@
 <string name="ui_saved_project_opened">تم فتح المشروع المحفوظ</string>
 <string name="ui_selected">تم الاختيار</string>
 <string name="ui_none">غير محدد</string>
-<string name="ui_none">غير محددة</string>
 <string name="ui_seek_to_start">انتقال إلى البداية</string>
 <string name="ui_replace_image">استبدال الصورة</string>
 <string name="ui_position_and_scale">موضع وحجم الصورة</string>
