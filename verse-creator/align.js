@@ -69,3 +69,27 @@ export function align(segments,verses) {
   }
   return output;
 }
+
+// Distinctive word pairs vote for a surah. Shared openings alone cannot decide a tie.
+export function detectChapter(segments,verseIndex) {
+  const heard=tokens(segments.map(row=>row[2]).join(" "));
+  const wanted=new Map();
+  for(let i=1;i<heard.length;i++) wanted.set(heard[i-1]+" "+heard[i],new Set());
+  for(let i=2;i<heard.length;i++) wanted.set(heard.slice(i-2,i+1).join(" "),new Set());
+  if(wanted.size<2) return null;
+  for(const [reference,rows] of verseIndex) {
+    const chapter=Number(reference.split("/")[0]);
+    const words=tokens(rows.filter(r=>r.type==="word").map(r=>r.word).join(" "));
+    for(let i=1;i<words.length;i++) {
+      wanted.get(words[i-1]+" "+words[i])?.add(chapter);
+      if(i>=2) wanted.get(words.slice(i-2,i+1).join(" "))?.add(chapter);
+    }
+  }
+  const votes=new Map();
+  for(const [phrase,chapters] of wanted) for(const chapter of chapters)
+    votes.set(chapter,(votes.get(chapter)||0)+(phrase.split(" ").length-1)/chapters.size);
+  const ranked=[...votes].sort((a,b)=>b[1]-a[1]);
+  if(!ranked.length) return null;
+  const best=ranked[0],second=ranked[1]?.[1]||0;
+  return best[1]>=1.35 && best[1]-second>=0.75 && best[1]>=second*1.3 ? best[0] : null;
+}

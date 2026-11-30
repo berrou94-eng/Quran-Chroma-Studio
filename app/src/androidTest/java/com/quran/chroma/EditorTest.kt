@@ -34,8 +34,8 @@ class EditorTest {
         return result
     }
 
-    private fun until(web: WebView, condition: String) {
-        val expiry=android.os.SystemClock.elapsedRealtime()+30000
+    private fun until(web: WebView, condition: String, timeoutMs:Long=30000) {
+        val expiry=android.os.SystemClock.elapsedRealtime()+timeoutMs
         do {
             if(js(web,condition)=="true") return
             Thread.sleep(150)
@@ -76,7 +76,15 @@ class EditorTest {
         assertEquals(.75,clip.getDouble(3),.0001)
         editorPrefs.edit().clear().commit()
 
-        val creator=launch(VerseCreatorActivity::class.java)
+        val pcmSource=java.io.File(context.cacheDir,"captions-recitation.mp3")
+        fun fixture(name:String,file:java.io.File) {
+            val fd=instrumentation.uiAutomation.executeShellCommand("cat /data/local/tmp/$name")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { input -> file.outputStream().use { input.copyTo(it) } }
+        }
+        fixture("qcs-speech-model.bin",LocalSpeech.modelFile(context))
+        fixture("qcs-recitation.mp3",pcmSource)
+        val creator=instrumentation.startActivitySync(Intent(context,VerseCreatorActivity::class.java)
+            .putExtra("captionSource",android.net.Uri.fromFile(pcmSource).toString()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             lateinit var web: WebView
             instrumentation.runOnMainSync { web=requireNotNull(webView(creator.window.decorView)) }
@@ -120,6 +128,19 @@ class EditorTest {
             instrumentation.runOnMainSync { web.reload() }
             until(web,"Boolean(document.getElementById('save') && !document.getElementById('save').disabled)")
             assertEquals(before,requests)
-        } finally { close(creator) }
+            js(web,"document.getElementById('auto-start').click()")
+            until(web,"document.getElementById('auto-review').children.length>0",150000)
+            assertEquals("\"112\"",js(web,"document.getElementById('chapter').value"))
+            assertEquals("\"1\"",js(web,"document.querySelectorAll('#auto-review input')[1].value"))
+            js(web,"document.getElementById('preset').value='lower';document.getElementById('preset').onchange()")
+            js(web,"document.getElementById('auto-apply').click()")
+            val dir=java.io.File(context.filesDir,"captions")
+            val deadline=android.os.SystemClock.elapsedRealtime()+10000
+            while(dir.listFiles()?.none { java.io.File(it,"clips.json").isFile }!=false && android.os.SystemClock.elapsedRealtime()<deadline) Thread.sleep(100)
+            val batch=requireNotNull(dir.listFiles()?.firstOrNull { java.io.File(it,"clips.json").isFile })
+            val entry=org.json.JSONArray(java.io.File(batch,"clips.json").readText()).getJSONArray(0)
+            assertTrue(entry.getLong(2)>entry.getLong(1))
+            assertTrue(java.io.File(batch,entry.getString(0)).length()>1000)
+        } finally { if(!creator.isFinishing) close(creator) }
     }
 }

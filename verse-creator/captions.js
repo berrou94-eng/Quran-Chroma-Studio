@@ -1,4 +1,4 @@
-import {align} from "./align.js";
+import {align,detectChapter} from "./align.js";
 const el=id=>document.getElementById(id);
 export function startCaptions(verseIndex,render) {
   const api=window.SpeechCaptions;
@@ -45,7 +45,16 @@ export function startCaptions(verseIndex,render) {
     if(type==="status") {info.textContent=value;return;}
     busy=false;start.disabled=false;el("auto-cancel").disabled=true;
     if(type==="error") {info.textContent=value;return;}
-    transcript=value;show();
+    transcript=value;
+    if(transcript.length && verseIndex() && el("detect-surah").checked) {
+      const guess=detectChapter(transcript,verseIndex());
+      if(guess) {
+        el("chapter").value=String(guess);el("chapter").dispatchEvent(new Event("input"));
+        show();info.textContent="السورة المقترحة: "+el("chapter").selectedOptions[0].text+". "+info.textContent;
+      } else {
+        show();info.textContent="لم تتضح السورة من الكلمات. اخترها من القائمة وراجع الاقتراحات.";
+      }
+    } else show();
     if(!transcript.length) info.textContent="لم يُتعرف على كلمات واضحة";
   };
   el("chapter").addEventListener("change",show);
