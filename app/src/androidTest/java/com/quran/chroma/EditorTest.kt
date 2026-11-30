@@ -125,8 +125,9 @@ class EditorTest {
                 assertEquals("true",js(web,"AndroidPng.save(document.getElementById('out').toDataURL('image/png'))"))
             }
             val before=requests
+            js(web,"window.previousCaptionDocument=true")
             instrumentation.runOnMainSync { web.reload() }
-            until(web,"Boolean(document.getElementById('save') && !document.getElementById('save').disabled)")
+            until(web,"!window.previousCaptionDocument && Boolean(document.getElementById('save') && !document.getElementById('save').disabled)")
             assertEquals(before,requests)
             until(web,"document.readyState==='complete' && document.getElementById('auto-start').onclick && !document.getElementById('save').disabled ? true : false")
             js(web,"window.addEventListener('error',function(e){document.getElementById('auto-info').textContent=e.message})")
