@@ -70,4 +70,7 @@
 <string name="ui_end_in_seconds_blank_for_full_length">النهاية · اتركها فارغة حتى آخر الفيديو</string>
 <string name="ui_export_options">خيارات التصدير</string>
 <string name="ui_check_start_and_end_times">تحقق من وقت البداية والنهاية</string>
+<string name="recitation_track">مسار صوت التلاوة</string>
+<string name="choose_audio">اختيار ملف صوتي</string>
+<string name="original_audio">صوت الفيديو الأصلي</string>
 </resources>

@@ -70,4 +70,7 @@
 <string name="ui_end_in_seconds_blank_for_full_length">End in seconds (blank for full length)</string>
 <string name="ui_export_options">Export options</string>
 <string name="ui_check_start_and_end_times">Check start and end times</string>
+<string name="recitation_track">Recitation track</string>
+<string name="choose_audio">Choose audio file</string>
+<string name="original_audio">Original video audio</string>
 </resources>

@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private var sharedVideo: Uri? = null
     private var exportBitrate = 8_000_000
     private var base: Uri? = null
+    private var recitation: Uri? = null
     private var chroma: Uri? = null
     private lateinit var status: TextView
     private lateinit var preview: PlayerView
@@ -106,6 +107,11 @@ class MainActivity : Activity() {
         }
         button(this@MainActivity.getString(R.string.ui_verse_creator), "auto_stories") { player?.pause(); startActivityForResult(Intent(this, VerseCreatorActivity::class.java), 104) }
         button(this@MainActivity.getString(R.string.ui_base_video), "movie") { pick(101) }
+        button(getString(R.string.recitation_track), "layers") {
+            android.app.AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.choose_audio),getString(R.string.original_audio))) { _, which ->
+                if(which==0) pick(106) else { recitation=null; saveProject(); base?.let { play(it) } }
+            }.show()
+        }
         button(this@MainActivity.getString(R.string.ui_chroma_clip), "layers") { pick(102) }
         button(this@MainActivity.getString(R.string.ui_play_base_video), "play_arrow") { base?.let { play(it) } }
         button(this@MainActivity.getString(R.string.ui_preview_chroma), "preview") { chroma?.let { play(it, true) } }
@@ -142,7 +148,7 @@ class MainActivity : Activity() {
                 exporter = engine
                 status.text = this@MainActivity.getString(R.string.ui_rendering_preview)
                 try {
-                    val composition = ChromaCompositor.create(this, source, chroma, settings, timeline.snapshot(), options.copy(height = 480))
+                    val composition = ChromaCompositor.create(this, source, chroma, settings, timeline.snapshot(), options.copy(height = 480),recitation)
                     engine.export(composition, { value ->
                         exporter = null
                         val uri = Uri.parse(value)
@@ -169,7 +175,7 @@ class MainActivity : Activity() {
                 val engine = VideoExporter(this)
                 exporter = engine
                 try {
-                    engine.export(ChromaCompositor.create(this, b, c, settings, timeline.snapshot(), options), { uri ->
+                    engine.export(ChromaCompositor.create(this, b, c, settings, timeline.snapshot(), options,recitation), { uri ->
                         exporter = null
                         sharedVideo = Uri.parse(uri)
                         status.text = this@MainActivity.getString(R.string.ui_video_saved)
@@ -197,7 +203,7 @@ class MainActivity : Activity() {
     }
     private fun pick(code: Int) {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            type = "video/*"
+            type = if (code == 106) "audio/*" else "video/*"
             addCategory(Intent.CATEGORY_OPENABLE)
         }, code)
     }
@@ -213,6 +219,7 @@ class MainActivity : Activity() {
         }
         val uri = data?.data ?: return
         runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        if(requestCode == 106) { recitation=uri; saveProject(); base?.let { play(it) }; return }
         if (requestCode == 105) {
             replacing?.let { timeline.replace(it,it.copy(uri=uri)); saveProject() }; replacing=null; return
         }
@@ -227,13 +234,25 @@ class MainActivity : Activity() {
     }
     private fun play(uri: Uri, keyed: Boolean = false) {
         showingBase = uri == base && !keyed
-        player?.apply { setMediaItem(MediaItem.fromUri(uri)); setVideoEffects(if (keyed) listOf(ChromaKeyEffect(settings.threshold, settings.softness, settings.keyColor, settings.opacity)) else emptyList()); prepare(); playWhenReady = true }
+        player?.apply {
+            val audio = recitation
+            if (showingBase && audio != null) {
+                val sources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this@MainActivity)
+                val video = androidx.media3.exoplayer.source.FilteringMediaSource(
+                    sources.createMediaSource(MediaItem.fromUri(uri)), androidx.media3.common.C.TRACK_TYPE_VIDEO)
+                val sound = androidx.media3.exoplayer.source.FilteringMediaSource(
+                    sources.createMediaSource(MediaItem.fromUri(audio)), androidx.media3.common.C.TRACK_TYPE_AUDIO)
+                setMediaSource(androidx.media3.exoplayer.source.MergingMediaSource(video,sound))
+            } else setMediaItem(MediaItem.fromUri(uri))
+            setVideoEffects(if (keyed) listOf(ChromaKeyEffect(settings.threshold,settings.softness,settings.keyColor,settings.opacity)) else emptyList())
+            prepare(); playWhenReady=true
+        }
     }
     private fun saveProject() {
         val clips = org.json.JSONArray()
         for (clip in timeline.snapshot()) clips.put(org.json.JSONArray().put(clip.uri.toString()).put(clip.startMs).put(clip.endMs).put(clip.scale.toDouble()).put(clip.x.toDouble()).put(clip.y.toDouble()))
         getSharedPreferences("editor", MODE_PRIVATE).edit()
-            .putString("base", base?.toString()).putString("chroma", chroma?.toString())
+            .putString("recitation",recitation?.toString()).putString("base", base?.toString()).putString("chroma", chroma?.toString())
             .putInt("height", options.height).putInt("fps", options.fps).putInt("volume", options.volume)
             .putLong("fromMs", options.fromMs).putLong("toMs", options.toMs)
             .putString("lastExport", sharedVideo?.toString()).putInt("bitrate", exportBitrate).putString("clips", clips.toString())
@@ -243,6 +262,7 @@ class MainActivity : Activity() {
     }
     private fun restoreProject() {
         val prefs = getSharedPreferences("editor", MODE_PRIVATE)
+        recitation=prefs.getString("recitation",null)?.let(Uri::parse)
         base = prefs.getString("base", null)?.let(Uri::parse)
         chroma = prefs.getString("chroma", null)?.let(Uri::parse)
         sharedVideo = prefs.getString("lastExport", null)?.let(Uri::parse)

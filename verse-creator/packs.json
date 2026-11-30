@@ -11,6 +11,26 @@
         "path": "fonts/layouts/warsh.ttf",
         "sha": "087135bbd431a7bf2fec6ca54e2e9c628f5984f6",
         "size": 871636
+      },
+      {
+        "path": "others/fonts/Kitab.woff",
+        "size": 120420,
+        "sha": "77e8585ae91ff6b63ab408996785f2a8c301d22a"
+      },
+      {
+        "path": "others/fonts/chapters-frames.ttf",
+        "size": 262444,
+        "sha": "3022a24bbc8fae48bd3b32f63171e00a1c5c1b80"
+      },
+      {
+        "path": "others/fonts/basmalah.ttf",
+        "size": 560720,
+        "sha": "79194326db47424d30c95634cd3a28ac90b7ccec"
+      },
+      {
+        "path": "others/fonts/chapters-name-warsh.ttf",
+        "size": 511416,
+        "sha": "1b856a708f7dd3cde6ad23c4e308bf88ef7a1045"
       }
     ],
     "madinah-1439": [
@@ -23,6 +43,26 @@
         "path": "fonts/layouts/madinah-1439.ttf",
         "sha": "b417902c840e5234f4ba13ec48874879d847f7f8",
         "size": 795444
+      },
+      {
+        "path": "others/fonts/Kitab.woff",
+        "size": 120420,
+        "sha": "77e8585ae91ff6b63ab408996785f2a8c301d22a"
+      },
+      {
+        "path": "others/fonts/chapters-frames.ttf",
+        "size": 262444,
+        "sha": "3022a24bbc8fae48bd3b32f63171e00a1c5c1b80"
+      },
+      {
+        "path": "others/fonts/basmalah.ttf",
+        "size": 560720,
+        "sha": "79194326db47424d30c95634cd3a28ac90b7ccec"
+      },
+      {
+        "path": "others/fonts/chapters-name.ttf",
+        "size": 1044856,
+        "sha": "ac723ba080bd4be29ef1f1d1b71eef7e0aa0846d"
       }
     ],
     "qalon": [
@@ -35,6 +75,26 @@
         "path": "fonts/layouts/qalon.ttf",
         "sha": "8c9cedb163b8c955119c7d1deac79e2dc8ff4d1c",
         "size": 878696
+      },
+      {
+        "path": "others/fonts/Kitab.woff",
+        "size": 120420,
+        "sha": "77e8585ae91ff6b63ab408996785f2a8c301d22a"
+      },
+      {
+        "path": "others/fonts/chapters-frames.ttf",
+        "size": 262444,
+        "sha": "3022a24bbc8fae48bd3b32f63171e00a1c5c1b80"
+      },
+      {
+        "path": "others/fonts/basmalah.ttf",
+        "size": 560720,
+        "sha": "79194326db47424d30c95634cd3a28ac90b7ccec"
+      },
+      {
+        "path": "others/fonts/chapters-name.ttf",
+        "size": 1044856,
+        "sha": "ac723ba080bd4be29ef1f1d1b71eef7e0aa0846d"
       }
     ],
     "shobah": [
@@ -47,6 +107,26 @@
         "path": "fonts/layouts/shobah.ttf",
         "sha": "f5e4ffd5bda330e4e2fb6ea56c055e082f0f4504",
         "size": 721108
+      },
+      {
+        "path": "others/fonts/Kitab.woff",
+        "size": 120420,
+        "sha": "77e8585ae91ff6b63ab408996785f2a8c301d22a"
+      },
+      {
+        "path": "others/fonts/chapters-frames.ttf",
+        "size": 262444,
+        "sha": "3022a24bbc8fae48bd3b32f63171e00a1c5c1b80"
+      },
+      {
+        "path": "others/fonts/basmalah.ttf",
+        "size": 560720,
+        "sha": "79194326db47424d30c95634cd3a28ac90b7ccec"
+      },
+      {
+        "path": "others/fonts/chapters-name.ttf",
+        "size": 1044856,
+        "sha": "ac723ba080bd4be29ef1f1d1b71eef7e0aa0846d"
       }
     ],
     "doori": [
@@ -59,6 +139,26 @@
         "path": "fonts/layouts/doori.ttf",
         "sha": "ca83cde3880cdd96dbf6efe34f2dfb8ab831c2a7",
         "size": 800356
+      },
+      {
+        "path": "others/fonts/Kitab.woff",
+        "size": 120420,
+        "sha": "77e8585ae91ff6b63ab408996785f2a8c301d22a"
+      },
+      {
+        "path": "others/fonts/chapters-frames.ttf",
+        "size": 262444,
+        "sha": "3022a24bbc8fae48bd3b32f63171e00a1c5c1b80"
+      },
+      {
+        "path": "others/fonts/basmalah.ttf",
+        "size": 560720,
+        "sha": "79194326db47424d30c95634cd3a28ac90b7ccec"
+      },
+      {
+        "path": "others/fonts/chapters-name.ttf",
+        "size": 1044856,
+        "sha": "ac723ba080bd4be29ef1f1d1b71eef7e0aa0846d"
       }
     ],
     "sosi": [
@@ -71,6 +171,26 @@
         "path": "fonts/layouts/sosi.ttf",
         "sha": "49df7bad1688814b96e4ca5d4a0cce86846de64b",
         "size": 800348
+      },
+      {
+        "path": "others/fonts/Kitab.woff",
+        "size": 120420,
+        "sha": "77e8585ae91ff6b63ab408996785f2a8c301d22a"
+      },
+      {
+        "path": "others/fonts/chapters-frames.ttf",
+        "size": 262444,
+        "sha": "3022a24bbc8fae48bd3b32f63171e00a1c5c1b80"
+      },
+      {
+        "path": "others/fonts/basmalah.ttf",
+        "size": 560720,
+        "sha": "79194326db47424d30c95634cd3a28ac90b7ccec"
+      },
+      {
+        "path": "others/fonts/chapters-name.ttf",
+        "size": 1044856,
+        "sha": "ac723ba080bd4be29ef1f1d1b71eef7e0aa0846d"
       }
     ]
   }

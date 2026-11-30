@@ -42,7 +42,7 @@ object ChromaCompositor {
     }
 
     fun create(context: Context, base: Uri, chroma: Uri?, settings: ChromaSettings,
-        verses: List<VerseClip>, options: OutputSettings = OutputSettings()): Composition {
+        verses: List<VerseClip>, options: OutputSettings = OutputSettings(), recitation: Uri? = null): Composition {
         val baseDuration = duration(context,base)
         val start = options.fromMs
         val end = if (options.toMs == 0L) baseDuration else minOf(baseDuration,options.toMs)
@@ -50,8 +50,9 @@ object ChromaCompositor {
         val mixer = ChannelMixingAudioProcessor()
         if (options.volume != 100) for (channels in 1..8)
             mixer.putChannelMixingMatrix(ChannelMixingMatrix.create(channels, channels).scaleBy(options.volume/100f))
+        val audioEffects = Effects(if (options.volume==100) emptyList() else listOf(mixer),emptyList())
         val background = EditedMediaItem.Builder(if(start==0L && end==baseDuration) MediaItem.fromUri(base) else clip(base,start,end))
-            .setEffects(Effects(if (options.volume==100) emptyList() else listOf(mixer),emptyList())).build()
+            .setRemoveAudio(recitation != null).setEffects(if (recitation == null) audioEffects else Effects.EMPTY).build()
         val effects = mutableListOf<Effect>()
         if(options.height>0) effects.add(Presentation.createForHeight(options.height))
         if(options.fps>0) effects.add(FrameDropEffect.createDefaultFrameDropEffect(options.fps.toFloat()))
@@ -61,7 +62,14 @@ object ChromaCompositor {
         if (visible.isNotEmpty()) effects.add(OverlayEffect(listOf(VerseOverlay(context,visible))))
         val baseSequence = EditedMediaItemSequence(listOf(background))
         val outputEffects = Effects(emptyList(),effects)
-        fun baseOnly() = Composition.Builder(baseSequence).setEffects(outputEffects).build()
+        val sequences = mutableListOf(baseSequence)
+        if (recitation != null) {
+            val audioEnd = minOf(end,duration(context,recitation))
+            require(audioEnd>start) { "ملف التلاوة أقصر من بداية القص" }
+            val track=EditedMediaItem.Builder(clip(recitation,start,audioEnd)).setRemoveVideo(true).setEffects(audioEffects).build()
+            sequences.add(EditedMediaItemSequence(listOf(track)))
+        }
+        fun baseOnly() = Composition.Builder(sequences).setEffects(outputEffects).build()
         if (chroma == null) return baseOnly()
         val chromaDuration = duration(context,chroma)
         val visibleStart = maxOf(start,settings.offsetMs)
@@ -74,9 +82,10 @@ object ChromaCompositor {
         if (visibleStart>start) items.add(padding(context,visibleStart-start,options.fps))
         items.add(layer)
         if (visibleEnd<end) items.add(padding(context,end-visibleEnd,options.fps))
-        return Composition.Builder(listOf(EditedMediaItemSequence(items),baseSequence)).setEffects(outputEffects)
+        sequences.add(0,EditedMediaItemSequence(items))
+        return Composition.Builder(sequences).setEffects(outputEffects)
             .setVideoCompositorSettings(object : VideoCompositorSettings {
-                override fun getOutputSize(inputSizes: List<Size>) = inputSizes.last()
+                override fun getOutputSize(inputSizes: List<Size>) = inputSizes[1]
                 override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
                     val builder=OverlaySettings.Builder()
                     if(inputId==0) {
