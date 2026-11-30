@@ -73,4 +73,9 @@
 <string name="recitation_track">مسار صوت التلاوة</string>
 <string name="choose_audio">اختيار ملف صوتي</string>
 <string name="original_audio">صوت الفيديو الأصلي</string>
+<string name="creator_description">إنشاء صور الآيات بخلفية شفافة أو خضراء</string>
+<string name="open_creator">فتح المنشئ</string>
+<string name="video_editor">محرر الفيديو</string>
+<string name="editor_description">مزامنة الآيات مع التلاوة وإزالة الكروما وتصدير الفيديو</string>
+<string name="open_editor">بدء المونتاج</string>
 </resources>

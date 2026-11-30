@@ -43,6 +43,27 @@ class EditorTest {
         fail("WebView condition failed: "+condition+" / "+js(web,"document.body.innerText.slice(-350)"))
     }
 
+    @Test fun homeIconAndBothDestinationsOpen() {
+        val home=launch(com.berrou94.quranchromastudio.MainActivity::class.java)
+        fun findButton(view: View, text: String): View? {
+            if(view is android.widget.Button && view.text.toString()==text) return view
+            if(view is ViewGroup) for(i in 0 until view.childCount) findButton(view.getChildAt(i),text)?.let { return it }
+            return null
+        }
+        try {
+            assertNotNull(context.packageManager.getApplicationIcon(context.packageName))
+            for((label,target) in listOf(
+                com.berrou94.quranchromastudio.R.string.open_creator to VerseCreatorActivity::class.java,
+                com.berrou94.quranchromastudio.R.string.open_editor to MainActivity::class.java)) {
+                val monitor=instrumentation.addMonitor(target.name,null,false)
+                instrumentation.runOnMainSync { requireNotNull(findButton(home.window.decorView,context.getString(label))).performClick() }
+                val destination=requireNotNull(instrumentation.waitForMonitorWithTimeout(monitor,10000))
+                instrumentation.removeMonitor(monitor)
+                close(destination)
+            }
+        } finally { close(home) }
+    }
+
     @Test fun localCreatorOpensAndRestoresProjectTiming() {
         val editorPrefs=context.getSharedPreferences("editor",Context.MODE_PRIVATE)
         editorPrefs.edit().clear().putString("clips","[[\"content://test/verse\",1000,3500,0.75,0.2,-0.3]]").commit()

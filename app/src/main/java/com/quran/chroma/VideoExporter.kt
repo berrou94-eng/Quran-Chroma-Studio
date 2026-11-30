@@ -9,7 +9,7 @@ import androidx.media3.transformer.*
 import java.io.File
 
 @UnstableApi
-class VideoExporter(private val context: Context) {
+open class VideoExporter(private val context: Context) {
     @Volatile private var cancelled = false
     private var transformer: Transformer? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -28,9 +28,12 @@ class VideoExporter(private val context: Context) {
         handler.removeCallbacks(updater)
         transformer = null
     }
-    fun export(composition: Composition, finished: (String) -> Unit, failed: (String) -> Unit, bitrate: Int = 8_000_000, progress: (Int) -> Unit = {}, previewOnly: Boolean = false) {
+    fun export(composition: Composition, finished: (String) -> Unit, failed: (String) -> Unit, bitrate: Int = 8_000_000, progress: (Int) -> Unit = {}, previewOnly: Boolean = false, destination: File? = null) {
         cancelled = false
-        val file = File.createTempFile("quran_", ".mp4", context.cacheDir)
+        val directory = destination?.absoluteFile?.parentFile ?: context.cacheDir
+        require(directory.isDirectory || directory.mkdirs()) { "Cannot create output directory" }
+        require(destination == null || !destination.exists()) { "Output already exists" }
+        val file = File.createTempFile("quran_", ".mp4", directory)
         outputFile = file
         progressCallback = progress
         val encoder = DefaultEncoderFactory.Builder(context)
@@ -42,6 +45,12 @@ class VideoExporter(private val context: Context) {
             .setEncoderFactory(encoder).addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                 stopTracking()
+                if (destination != null) {
+                    outputFile = null
+                    if (file.renameTo(destination)) { progressCallback(100); finished(destination.absolutePath) }
+                    else { file.delete(); failed("Cannot save output") }
+                    return
+                }
                 if (previewOnly) { outputFile = null; finished(android.net.Uri.fromFile(file).toString()); return }
                 outputFile = null
                 Thread {

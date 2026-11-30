@@ -73,4 +73,9 @@
 <string name="recitation_track">Recitation track</string>
 <string name="choose_audio">Choose audio file</string>
 <string name="original_audio">Original video audio</string>
+<string name="creator_description">Create transparent or green-screen verse images</string>
+<string name="open_creator">Open creator</string>
+<string name="video_editor">Video editor</string>
+<string name="editor_description">Time verses to recitation, key backgrounds and export video</string>
+<string name="open_editor">Start editing</string>
 </resources>

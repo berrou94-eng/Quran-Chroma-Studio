@@ -1,5 +1,7 @@
 package com.quran.chroma
 
+import com.berrou94.quranchromastudio.R
+
 import android.content.Context
 import android.widget.LinearLayout
 import android.widget.SeekBar

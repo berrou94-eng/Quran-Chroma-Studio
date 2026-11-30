@@ -1,5 +1,7 @@
 package com.quran.chroma
 
+import com.berrou94.quranchromastudio.R
+
 import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
@@ -100,7 +102,7 @@ class MainActivity : Activity() {
                 isFocusable = true; contentDescription = label
                 setOnClickListener { action() }
             }
-            card.addView(TextView(this).apply { text = icon; typeface = resources.getFont(R.font.material_symbols)
+            card.addView(TextView(this).apply { text = icon; typeface = androidx.core.content.res.ResourcesCompat.getFont(this@MainActivity, R.font.material_symbols)
                 textSize = 23f; setTextColor(Color.rgb(125,218,182)); importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO })
             card.addView(TextView(this).apply { text = label; gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = 15f })
             row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(dp(3),dp(3),dp(3),dp(3)) })
@@ -144,7 +146,7 @@ class MainActivity : Activity() {
             val source = base
             if (source != null && exporter == null) {
                 player?.pause()
-                val engine = VideoExporter(this)
+                val engine = com.berrou94.quranchromastudio.ExportEngine(this)
                 exporter = engine
                 status.text = this@MainActivity.getString(R.string.ui_rendering_preview)
                 try {
@@ -172,7 +174,7 @@ class MainActivity : Activity() {
             } else if (exporter == null) {
                 player?.pause()
                 status.text = this@MainActivity.getString(R.string.ui_exporting_video)
-                val engine = VideoExporter(this)
+                val engine = com.berrou94.quranchromastudio.ExportEngine(this)
                 exporter = engine
                 try {
                     engine.export(ChromaCompositor.create(this, b, c, settings, timeline.snapshot(), options,recitation), { uri ->
@@ -199,6 +201,11 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         restoreProject()
+        intent.getStringExtra("verseFile")?.let { name ->
+            val file=java.io.File(java.io.File(filesDir,"verses"),java.io.File(name).name)
+            if (file.isFile) { timeline.add(Uri.fromFile(file),0L);saveProject() }
+            intent.removeExtra("verseFile")
+        }
         handler.post(ticker)
     }
     private fun pick(code: Int) {

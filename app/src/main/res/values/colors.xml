@@ -1,0 +1,10 @@
+<resources>
+    <color name="emerald_primary">#0A5C4A</color>
+    <color name="emerald_dark">#043D31</color>
+    <color name="gold_secondary">#D4AF37</color>
+    <color name="gold_light">#F3E5AB</color>
+    <color name="background_dark">#121212</color>
+    <color name="surface_dark">#1E1E1E</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#B3B3B3</color>
+</resources>
