@@ -10,11 +10,25 @@ data class VerseClip(val uri: Uri, val startMs: Long, val endMs: Long)
 
 class VerseTimeline(private val context: Context) {
     private val clips = mutableListOf<VerseClip>()
+    private val past = ArrayDeque<List<VerseClip>>()
+    private val future = ArrayDeque<List<VerseClip>>()
+    private fun remember() {
+        if (past.size == 40) past.removeFirst()
+        past.addLast(clips.toList())
+        future.clear()
+    }
+    fun undo() { if (past.isNotEmpty()) { future.addLast(clips.toList()); clips.clear(); clips.addAll(past.removeLast()) } }
+    fun redo() { if (future.isNotEmpty()) { past.addLast(clips.toList()); clips.clear(); clips.addAll(future.removeLast()) } }
+    fun replace(old: VerseClip, updated: VerseClip) {
+        val index = clips.indexOfFirst { it === old }
+        if (index >= 0) { remember(); clips[index] = updated }
+    }
     fun restore(clip: VerseClip) { clips.add(clip) }
     fun snapshot(): List<VerseClip> = clips.sortedBy { it.startMs }
     fun activeAt(ms: Long): VerseClip? = snapshot().lastOrNull { ms >= it.startMs && ms < it.endMs }
     fun add(uri: Uri, position: Long) {
         val start = position.coerceAtLeast(0L)
+        remember()
         clips.add(VerseClip(uri, start, start + 5000L))
     }
     fun show(position: () -> Long, seek: (Long) -> Unit, changed: () -> Unit) {
@@ -49,19 +63,23 @@ class VerseTimeline(private val context: Context) {
                             if (a == null || b == null || !a.isFinite() || !b.isFinite() || a < 0 || b <= a || b > 86400) {
                                 end.error = "تحقق من التوقيت"
                             } else {
-                                clips[clips.indexOf(clip)] = clip.copy(startMs=(a*1000).toLong(), endMs=(b*1000).toLong())
+                                replace(clip, clip.copy(startMs=(a*1000).toLong(), endMs=(b*1000).toLong()))
                                 changed(); refresh(); dialog.dismiss()
                             }
                         }
                     }
                     dialog.show()
                 }
+                button("تحديد البداية عند موضع التشغيل") {
+                    val now = position()
+                    if (now in 0 until clip.endMs) { replace(clip, clip.copy(startMs=now)); changed(); refresh() }
+                }
                 button("تحديد النهاية عند موضع التشغيل") {
                     val now = position()
-                    if (now > clip.startMs) { clips[clips.indexOf(clip)] = clip.copy(endMs=now); changed(); refresh() }
+                    if (now > clip.startMs) { replace(clip, clip.copy(endMs=now)); changed(); refresh() }
                     else Toast.makeText(context,"النهاية يجب أن تكون بعد البداية",Toast.LENGTH_SHORT).show()
                 }
-                button("حذف") { clips.remove(clip); changed(); refresh() }
+                button("حذف") { remember(); clips.remove(clip); changed(); refresh() }
                 list.addView(row)
             }
         }

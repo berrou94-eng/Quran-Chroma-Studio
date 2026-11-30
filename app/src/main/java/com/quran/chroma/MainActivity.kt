@@ -56,12 +56,22 @@ class MainActivity : Activity() {
         verseImage = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         val stage = FrameLayout(this)
         stage.addView(preview, FrameLayout.LayoutParams(-1,-1))
-        stage.addView(verseImage, FrameLayout.LayoutParams(-1,-1))
+        preview.findViewById<FrameLayout>(androidx.media3.ui.R.id.exo_content_frame).addView(verseImage, FrameLayout.LayoutParams(-1,-1))
         root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         player = ExoPlayer.Builder(this).build()
         preview.player = player
         status = TextView(this).apply { text = "اختر الفيديو الأساسي والكروما"; setTextColor(Color.WHITE) }
         root.addView(status)
+        val strip = TimelineView(this, timeline, { if (showingBase) player?.currentPosition ?: 0L else 0L },
+            { if (showingBase) player?.duration ?: 0L else 0L }, { if (showingBase) player?.seekTo(it) }, { saveProject() })
+        root.addView(strip, LinearLayout.LayoutParams(-1, (56 * resources.displayMetrics.density).toInt()))
+        val bar = LinearLayout(this)
+        for ((label, action) in listOf<Pair<String, () -> Unit>>(
+            "تكبير" to { strip.zoom(.5f) }, "تصغير" to { strip.zoom(2f) },
+            "تراجع" to { timeline.undo(); saveProject() }, "إعادة" to { timeline.redo(); saveProject() })) {
+            bar.addView(Button(this).apply { text = label; setOnClickListener { action() } }, LinearLayout.LayoutParams(0,-2,1f))
+        }
+        root.addView(bar)
         val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(ScrollView(this).apply { addView(tools) }, LinearLayout.LayoutParams(-1, 0, 1f))
         fun button(label: String, action: () -> Unit) {
@@ -83,7 +93,7 @@ class MainActivity : Activity() {
             timeline.show({ player?.currentPosition ?: 0L }, { player?.seekTo(it) }, { saveProject() })
         }
         button("إعدادات الكروما") {
-            val controls = ChromaSettingsView(this) { settings = it }
+            val controls = ChromaSettingsView(this, settings) { settings = it }
             val scroll = ScrollView(this).apply { addView(controls) }
             android.app.AlertDialog.Builder(this)
                 .setTitle("إعدادات الكروما")
@@ -161,7 +171,7 @@ class MainActivity : Activity() {
     }
     private fun play(uri: Uri, keyed: Boolean = false) {
         showingBase = uri == base && !keyed
-        player?.apply { setMediaItem(MediaItem.fromUri(uri)); setVideoEffects(if (keyed) listOf(ChromaKeyEffect(settings.threshold, settings.softness)) else emptyList()); prepare(); playWhenReady = true }
+        player?.apply { setMediaItem(MediaItem.fromUri(uri)); setVideoEffects(if (keyed) listOf(ChromaKeyEffect(settings.threshold, settings.softness, settings.keyColor, settings.opacity)) else emptyList()); prepare(); playWhenReady = true }
     }
     private fun saveProject() {
         val clips = org.json.JSONArray()
@@ -171,7 +181,7 @@ class MainActivity : Activity() {
             .putInt("bitrate", exportBitrate).putString("clips", clips.toString())
             .putFloat("threshold", settings.threshold).putFloat("softness", settings.softness)
             .putFloat("scale", settings.scale).putFloat("x", settings.x).putFloat("y", settings.y)
-            .putLong("offset", settings.offsetMs).apply()
+            .putLong("offset", settings.offsetMs).putInt("keyColor", settings.keyColor).putFloat("opacity", settings.opacity).apply()
     }
     private fun restoreProject() {
         val prefs = getSharedPreferences("editor", MODE_PRIVATE)
@@ -179,7 +189,7 @@ class MainActivity : Activity() {
         chroma = prefs.getString("chroma", null)?.let(Uri::parse)
         exportBitrate = prefs.getInt("bitrate", exportBitrate)
         settings = ChromaSettings(prefs.getFloat("threshold", .18f), prefs.getFloat("softness", .12f),
-            prefs.getFloat("scale", 1f), prefs.getFloat("x", 0f), prefs.getFloat("y", 0f), prefs.getLong("offset", 0))
+            prefs.getFloat("scale", 1f), prefs.getFloat("x", 0f), prefs.getFloat("y", 0f), prefs.getLong("offset", 0), prefs.getInt("keyColor", Color.GREEN), prefs.getFloat("opacity", 1f))
         val clips = org.json.JSONArray(prefs.getString("clips", "[]"))
         for (i in 0 until clips.length()) {
             val row = clips.getJSONArray(i)

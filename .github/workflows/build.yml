@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +16,7 @@ jobs:
       - name: Bundle verse creator
         run: |
           cd verse-creator
-          npm install
+          npm ci
           npm run build -- --base=./
           mkdir -p ../app/src/main/assets/verse-creator
           cp -r dist/. ../app/src/main/assets/verse-creator/
@@ -53,3 +53,12 @@ jobs:
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -W com.quran.chroma/.MainActivity
             gradle :app:connectedDebugAndroidTest
+
+      - name: Publish verified preview APK
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="preview-${GITHUB_RUN_NUMBER}"
+          cp app/build/outputs/apk/debug/app-debug.apk Quran-Chroma-Studio.apk
+          gh release create "$tag" Quran-Chroma-Studio.apk --target "$GITHUB_SHA" --prerelease --title "Quran Chroma Studio · $tag" --notes "نسخة اختبار موقعة بمفتاح Debug. اجتازت اختبار التصدير على المحاكي. قد يتطلب تحديث نسخة تجريبية سابقة إزالة تثبيتها لاختلاف مفتاح التوقيع؛ يؤدي ذلك إلى فقدان بيانات التطبيق."

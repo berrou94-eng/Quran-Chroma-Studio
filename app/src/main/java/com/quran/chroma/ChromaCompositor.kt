@@ -24,7 +24,7 @@ object ChromaCompositor {
         ).build()
         val foreground = EditedMediaItem.Builder(clip)
             .setRemoveAudio(true)
-            .setEffects(Effects(emptyList(), listOf(ChromaKeyEffect(settings.threshold, settings.softness))))
+            .setEffects(Effects(emptyList(), listOf(ChromaKeyEffect(settings.threshold, settings.softness, settings.keyColor, settings.opacity))))
             .build()
         return Composition.Builder(listOf(
             EditedMediaItemSequence(listOf(foreground)),
