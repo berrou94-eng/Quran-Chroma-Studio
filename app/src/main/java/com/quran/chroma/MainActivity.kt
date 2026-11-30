@@ -108,6 +108,14 @@ class MainActivity : Activity() {
             row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(dp(3),dp(3),dp(3),dp(3)) })
         }
         button(this@MainActivity.getString(R.string.ui_verse_creator), "auto_stories") { player?.pause(); startActivityForResult(Intent(this, VerseCreatorActivity::class.java), 104) }
+        button(getString(R.string.auto_captions), "auto_stories") {
+            val source=recitation ?: base
+            if(source==null) Toast.makeText(this,getString(R.string.ui_select_a_base_video_first),Toast.LENGTH_SHORT).show()
+            else {
+                player?.pause()
+                startActivityForResult(Intent(this,VerseCreatorActivity::class.java).putExtra("captionSource",source.toString()),107)
+            }
+        }
         button(this@MainActivity.getString(R.string.ui_base_video), "movie") { pick(101) }
         button(getString(R.string.recitation_track), "layers") {
             android.app.AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.choose_audio),getString(R.string.original_audio))) { _, which ->
@@ -217,6 +225,23 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK) return
+        if(requestCode==107) {
+            val id=data?.getStringExtra("captionSet") ?: return
+            if(runCatching { java.util.UUID.fromString(id) }.isFailure) return
+            val dir=java.io.File(java.io.File(filesDir,"captions"),id)
+            runCatching {
+                val rows=org.json.JSONArray(java.io.File(dir,"clips.json").readText())
+                val batch=(0 until rows.length()).map { i ->
+                    val row=rows.getJSONArray(i)
+                    val file=java.io.File(dir,"$i.png")
+                    require(row.getString(0)==file.name && file.isFile)
+                    VerseClip(Uri.fromFile(file), row.getLong(1), row.getLong(2))
+                }
+                timeline.addBatch(batch);saveProject()
+                status.text=getString(R.string.captions_added,batch.size)
+            }.onFailure { status.text=it.localizedMessage }
+            return
+        }
         if (requestCode == 104) {
             val name = data?.getStringExtra("verseFile") ?: return
             val file = java.io.File(java.io.File(filesDir, "verses"), java.io.File(name).name)

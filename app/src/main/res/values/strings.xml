@@ -78,4 +78,6 @@
 <string name="video_editor">محرر الفيديو</string>
 <string name="editor_description">مزامنة الآيات مع التلاوة وإزالة الكروما وتصدير الفيديو</string>
 <string name="open_editor">بدء المونتاج</string>
+<string name="auto_captions">شَرْحات التلاوة التلقائية</string>
+<string name="captions_added">تمت إضافة %1$d من مقاطع الآيات</string>
 </resources>

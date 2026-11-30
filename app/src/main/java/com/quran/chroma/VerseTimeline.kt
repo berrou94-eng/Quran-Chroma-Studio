@@ -25,6 +25,7 @@ class VerseTimeline(private val context: Context) {
         val index = clips.indexOfFirst { it === old }
         if (index >= 0) { remember(); clips[index] = updated }
     }
+    fun addBatch(batch: List<VerseClip>) { if(batch.isNotEmpty()) { remember();clips.addAll(batch) } }
     fun restore(clip: VerseClip) { clips.add(clip) }
     fun snapshot(): List<VerseClip> = clips.sortedBy { it.startMs }
     fun activeAt(ms: Long): VerseClip? = clips.asReversed().asSequence().filter { ms >= it.startMs && ms < it.endMs }.maxByOrNull { it.startMs }

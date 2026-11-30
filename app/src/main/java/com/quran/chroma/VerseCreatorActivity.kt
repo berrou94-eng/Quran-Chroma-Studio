@@ -14,6 +14,7 @@ import android.widget.Toast
 import java.io.File
 
 class VerseCreatorActivity : Activity() {
+    private var captions: CaptionBridge?=null
     private lateinit var web: WebView
     private var chooseFile: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
@@ -43,10 +44,13 @@ class VerseCreatorActivity : Activity() {
                 params: android.webkit.WebChromeClient.FileChooserParams): Boolean {
                 chooseFile?.onReceiveValue(null); chooseFile=callback
                 startActivityForResult(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
-                    type="image/*"; addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                    type=if(params.acceptTypes.any { it.contains("font",true) || it.endsWith("ttf") || it.endsWith("otf") }) "*/*" else "image/*"; addCategory(android.content.Intent.CATEGORY_OPENABLE)
                 },206)
                 return true
             }
+        }
+        intent.getStringExtra("captionSource")?.let { source ->
+            captions=CaptionBridge(this,web,android.net.Uri.parse(source)).also { web.addJavascriptInterface(it,"SpeechCaptions") }
         }
         web.addJavascriptInterface(Saver(), "AndroidPng")
         setContentView(web)
@@ -93,5 +97,5 @@ class VerseCreatorActivity : Activity() {
             }
         }
     }
-    override fun onDestroy() { chooseFile?.onReceiveValue(null); chooseFile=null; web.removeJavascriptInterface("AndroidPng"); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { captions?.destroy();web.removeJavascriptInterface("SpeechCaptions"); chooseFile?.onReceiveValue(null); chooseFile=null; web.removeJavascriptInterface("AndroidPng"); web.destroy(); super.onDestroy() }
 }

@@ -1,8 +1,11 @@
+import {startCaptions} from "./captions.js";
+import {coverage} from "./caption-font.js";
 import packs from "./packs.json";
 const el = id => document.getElementById(id);
 const out = el("out");
 const names = "الفاتحة|البقرة|آل عمران|النساء|المائدة|الأنعام|الأعراف|الأنفال|التوبة|يونس|هود|يوسف|الرعد|إبراهيم|الحجر|النحل|الإسراء|الكهف|مريم|طه|الأنبياء|الحج|المؤمنون|النور|الفرقان|الشعراء|النمل|القصص|العنكبوت|الروم|لقمان|السجدة|الأحزاب|سبأ|فاطر|يس|الصافات|ص|الزمر|غافر|فصلت|الشورى|الزخرف|الدخان|الجاثية|الأحقاف|محمد|الفتح|الحجرات|ق|الذاريات|الطور|النجم|القمر|الرحمن|الواقعة|الحديد|المجادلة|الحشر|الممتحنة|الصف|الجمعة|المنافقون|التغابن|الطلاق|التحريم|الملك|القلم|الحاقة|المعارج|نوح|الجن|المزمل|المدثر|القيامة|الإنسان|المرسلات|النبأ|النازعات|عبس|التكوير|الانفطار|المطففين|الانشقاق|البروج|الطارق|الأعلى|الغاشية|الفجر|البلد|الشمس|الليل|الضحى|الشرح|التين|العلق|القدر|البينة|الزلزلة|العاديات|القارعة|التكاثر|العصر|الهمزة|الفيل|قريش|الماعون|الكوثر|الكافرون|النصر|المسد|الإخلاص|الفلق|الناس".split("|");
 names.forEach((name,i) => el("chapter").add(new Option(name, i+1)));
+let importedFont=null, covers=null;
 let backdrop = null;
 let verses, loadedFont, busy = false;
 const url = asset => "https://raw.githubusercontent.com/ali-ghamdan/quran-data-resources/" + packs.revision + "/" + asset.path;
@@ -44,6 +47,7 @@ async function load(download) {
       index.get(key).push(row);
     }
     verses = index;
+    document.dispatchEvent(new Event("pack-ready"));
     el("download").textContent = "الرواية محفوظة";
   } catch (e) { el("status").textContent = e.message; }
   finally { busy = false; el("layout").disabled = false; el("download").disabled = !!verses; if(verses) preview(); }
@@ -71,7 +75,9 @@ function render(number) {
   }
   ctx.direction="rtl"; ctx.textAlign="center"; ctx.textBaseline="alphabetic";
   const text = Array.from(lines.values(), words=>words.join(" "));
-  ctx.font="100px Mushaf";
+  const custom=el("caption-face").value==="imported";
+  if(custom && !covers(text.join(" "))) throw Error("الخط المختار يفتقد محارف في هذه الآية؛ اختر خط الرواية.");
+  ctx.font=custom?"100px ImportedMushaf":"100px Mushaf";
   const metrics=text.map(line=>ctx.measureText(line));
   const above=Math.max(1,...metrics.map(m=>m.actualBoundingBoxAscent));
   const below=Math.max(1,...metrics.map(m=>m.actualBoundingBoxDescent));
@@ -80,7 +86,12 @@ function render(number) {
   ctx.fillStyle=el("ink").value;
   const contentWidth=Math.max(...metrics.map(m=>m.width))*scale;
   const left=(w-contentWidth)*Number(el("horizontal").value)/100;
-  ctx.translate(left+contentWidth/2,h*.04+(h*.92-block*scale)*Number(el("position").value)/100);
+  const top=h*.04+(h*.92-block*scale)*Number(el("position").value)/100;
+  if(el("preset").value==="lower") {
+    ctx.fillStyle="rgba(8,23,19,.82)";ctx.fillRect(0,Math.max(0,top-h*.018),w,block*scale+h*.036);
+    ctx.fillStyle=el("ink").value;
+  }
+  ctx.translate(left+contentWidth/2,top);
   ctx.scale(scale,scale);
   if(el("shadow").checked) { ctx.shadowColor="#121212";ctx.shadowBlur=5;ctx.shadowOffsetY=3; }
   for(const [i,line] of text.entries()) {
@@ -131,3 +142,23 @@ el("backdrop").onchange=async()=>{
   } catch(e) { el("status").textContent="تعذرت قراءة الخلفية"; }
 };
 el("clearBackdrop").onclick=()=>{ backdrop?.close();backdrop=null;el("backdrop").value="";preview(); };
+
+el("preset").onchange=()=>{
+  const preset=el("preset").value;
+  el("ink").value=preset==="gold"?"#f2d490":"#ffffff";
+  el("position").value=preset==="lower"?"90":"50";
+  el("shadow").checked=preset==="gold";el("bg").value="transparent";preview();
+};
+el("font-file").onchange=async()=>{
+  try {
+    const file=el("font-file").files[0];if(!file) return;
+    if(file.size>16*1024*1024) throw Error("الحد الأقصى للخط 16 MB");
+    const bytes=await file.arrayBuffer(), check=coverage(bytes);
+    const face=await new FontFace("ImportedMushaf",bytes).load();
+    if(importedFont) document.fonts.delete(importedFont);
+    document.fonts.add(face);importedFont=face;covers=check;
+    const select=el("caption-face");select.options.length=1;select.add(new Option(file.name,"imported"));
+    select.value="imported";preview();
+  } catch(e) {el("status").textContent=e.message;}
+};
+startCaptions(()=>verses,render);

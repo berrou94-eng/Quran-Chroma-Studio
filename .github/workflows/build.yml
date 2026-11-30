@@ -28,7 +28,7 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$SDKMANAGER" --version
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
@@ -51,6 +51,13 @@ jobs:
                   subprocess.run(["curl","-fsSL","--retry","3",url,"-o",str(dest)],check=True)
                   assert subprocess.check_output(["git","hash-object",str(dest)],text=True).strip()==asset["sha"]
           PYTHON
+      - name: Prepare real recitation recognition test
+        run: |
+          curl -fsSL --retry 3 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin?download=true' -o /tmp/qcs-speech-model.bin
+          curl -fsSL --retry 3 'https://everyayah.com/data/Alafasy_128kbps/112001.mp3' -o /tmp/qcs-recitation.mp3
+          echo '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe  /tmp/qcs-speech-model.bin' | sha256sum -c -
+          echo '8166d4ae6fbdae1748e215d5b31dbbf246530da0e849f1488ac35316488f1caf  /tmp/qcs-recitation.mp3' | sha256sum -c -
+          node --test verse-creator/align.test.js
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -64,6 +71,7 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            adb push /tmp/qcs-speech-model.bin /tmp/qcs-recitation.mp3 /data/local/tmp/
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -W com.berrou94.quranchromastudio/.MainActivity
             ./gradlew :app:connectedDebugAndroidTest

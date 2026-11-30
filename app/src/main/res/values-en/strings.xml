@@ -78,4 +78,6 @@
 <string name="video_editor">Video editor</string>
 <string name="editor_description">Time verses to recitation, key backgrounds and export video</string>
 <string name="open_editor">Start editing</string>
+<string name="auto_captions">Automatic verse captions</string>
+<string name="captions_added">Added %1$d verse captions</string>
 </resources>
