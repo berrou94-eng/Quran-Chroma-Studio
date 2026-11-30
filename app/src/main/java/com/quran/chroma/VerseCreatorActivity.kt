@@ -35,9 +35,23 @@ class VerseCreatorActivity : Activity() {
         web.loadUrl("https://appassets.androidplatform.net/assets/verse-creator/index.html")
     }
     inner class Saver {
-        @JavascriptInterface fun save(data: String) {
+        @JavascriptInterface fun add(data: String) {
             if (data.length > 30000000 || !data.startsWith("data:image/png;base64,")) return
             try {
+                val directory = File(filesDir, "verses").apply { mkdirs() }
+                val file = File.createTempFile("ayah_", ".png", directory)
+                file.writeBytes(Base64.decode(data.substringAfter(","), Base64.DEFAULT))
+                runOnUiThread {
+                    setResult(RESULT_OK, android.content.Intent().putExtra("verseFile", file.name))
+                    finish()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this@VerseCreatorActivity, "تعذرت إضافة الصورة", Toast.LENGTH_SHORT).show() }
+            }
+        }
+        @JavascriptInterface fun save(data: String): Boolean {
+            if (data.length > 30000000 || !data.startsWith("data:image/png;base64,")) return false
+            return try {
                 val bytes = Base64.decode(data.substringAfter(","), Base64.DEFAULT)
                 val name = "ayah_" + System.currentTimeMillis() + ".png"
                 if (Build.VERSION.SDK_INT >= 29) {
@@ -55,9 +69,9 @@ class VerseCreatorActivity : Activity() {
                 } else {
                     File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES) ?: filesDir, name).writeBytes(bytes)
                 }
-                runOnUiThread { Toast.makeText(this@VerseCreatorActivity, "تم حفظ الصورة", Toast.LENGTH_SHORT).show() }
+                true
             } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this@VerseCreatorActivity, "تعذر حفظ الصورة", Toast.LENGTH_SHORT).show() }
+                false
             }
         }
     }

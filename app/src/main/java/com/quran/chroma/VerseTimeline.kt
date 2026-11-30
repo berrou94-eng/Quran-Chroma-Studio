@@ -10,6 +10,7 @@ data class VerseClip(val uri: Uri, val startMs: Long, val endMs: Long)
 
 class VerseTimeline(private val context: Context) {
     private val clips = mutableListOf<VerseClip>()
+    fun restore(clip: VerseClip) { clips.add(clip) }
     fun snapshot(): List<VerseClip> = clips.sortedBy { it.startMs }
     fun activeAt(ms: Long): VerseClip? = snapshot().lastOrNull { ms >= it.startMs && ms < it.endMs }
     fun add(uri: Uri, position: Long) {

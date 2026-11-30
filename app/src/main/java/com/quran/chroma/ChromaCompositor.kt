@@ -13,8 +13,12 @@ import androidx.media3.transformer.Effects
 
 @UnstableApi
 object ChromaCompositor {
-    fun create(base: Uri, chroma: Uri, settings: ChromaSettings): Composition {
+    fun create(context: android.content.Context, base: Uri, chroma: Uri?, settings: ChromaSettings, verses: List<VerseClip>): Composition {
         val background = EditedMediaItem.Builder(MediaItem.fromUri(base)).build()
+        val effects = if (verses.isEmpty()) Effects.EMPTY else Effects(emptyList(),
+            listOf(androidx.media3.effect.OverlayEffect(listOf(VerseOverlay(context, verses)))))
+        if (chroma == null) return Composition.Builder(EditedMediaItemSequence(listOf(background)))
+            .setEffects(effects).build()
         val clip = MediaItem.Builder().setUri(chroma).setClippingConfiguration(
             MediaItem.ClippingConfiguration.Builder().setStartPositionMs((-settings.offsetMs).coerceAtLeast(0L)).build()
         ).build()
@@ -25,7 +29,7 @@ object ChromaCompositor {
         return Composition.Builder(listOf(
             EditedMediaItemSequence(listOf(foreground)),
             EditedMediaItemSequence(listOf(background))
-        )).setVideoCompositorSettings(object : VideoCompositorSettings {
+        )).setEffects(effects).setVideoCompositorSettings(object : VideoCompositorSettings {
             override fun getOutputSize(inputSizes: List<Size>): Size = inputSizes.last()
             override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
                 val builder = OverlaySettings.Builder()

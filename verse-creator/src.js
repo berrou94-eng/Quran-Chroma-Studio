@@ -1,23 +1,112 @@
-import QuranImageCreator from "quran-image-creator";
-const el=id=>document.getElementById(id);
-const out=el("out");
-el("generate").onclick=async()=>{
- el("save").disabled=true; el("generate").disabled=true; el("status").textContent="جارٍ تحميل بيانات المصحف وإنشاء الصورة...";
- try {
- const chapter=Number(el("chapter").value), verse=Number(el("verse").value);
- if(!Number.isInteger(chapter)||chapter<1||chapter>114||!Number.isInteger(verse)||verse<1||verse>286) throw Error("تحقق من رقم السورة والآية");
- const source=document.createElement("canvas"); source.width=1920; source.height=1920;
- const result=await QuranImageCreator({layout:el("layout").value,selection:[{chapter,from:verse,to:verse}],width:1920,centerVerses:true,theme:{backgroundColor:"#000000",foregroundColor:"#ffffff"},loadPageNumber:{pagesEnd:false,sectionsEnd:false}},"image/png","base64",source);
- const img=new Image(); img.src=result.data; await img.decode();
- source.width=img.width;source.height=img.height;
- const sc=source.getContext("2d");sc.drawImage(img,0,0);
- const pixels=sc.getImageData(0,0,source.width,source.height);
- for(let i=0;i<pixels.data.length;i+=4){const a=Math.max(pixels.data[i],pixels.data[i+1],pixels.data[i+2]);pixels.data[i+3]=Math.round(pixels.data[i+3]*a/255);pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=255;}
- sc.putImageData(pixels,0,0);
- const [w,h]=({"16:9":[1920,1080],"9:16":[1080,1920],"1:1":[1080,1080]})[el("ratio").value];out.width=w;out.height=h;
- const ctx=out.getContext("2d");if(el("bg").value==="green"){ctx.fillStyle="#00ff00";ctx.fillRect(0,0,w,h);}
- const scale=Math.min(w*.94/source.width,h*.90/source.height);ctx.drawImage(source,(w-source.width*scale)/2,(h-source.height*scale)/2,source.width*scale,source.height*scale);
- el("save").disabled=false;el("status").textContent="راجع الآية والرواية قبل الحفظ.";
- }catch(e){el("status").textContent=String(e.message||e);}finally{el("generate").disabled=false;}
+import packs from "./packs.json";
+const el = id => document.getElementById(id);
+const out = el("out");
+const names = "الفاتحة|البقرة|آل عمران|النساء|المائدة|الأنعام|الأعراف|الأنفال|التوبة|يونس|هود|يوسف|الرعد|إبراهيم|الحجر|النحل|الإسراء|الكهف|مريم|طه|الأنبياء|الحج|المؤمنون|النور|الفرقان|الشعراء|النمل|القصص|العنكبوت|الروم|لقمان|السجدة|الأحزاب|سبأ|فاطر|يس|الصافات|ص|الزمر|غافر|فصلت|الشورى|الزخرف|الدخان|الجاثية|الأحقاف|محمد|الفتح|الحجرات|ق|الذاريات|الطور|النجم|القمر|الرحمن|الواقعة|الحديد|المجادلة|الحشر|الممتحنة|الصف|الجمعة|المنافقون|التغابن|الطلاق|التحريم|الملك|القلم|الحاقة|المعارج|نوح|الجن|المزمل|المدثر|القيامة|الإنسان|المرسلات|النبأ|النازعات|عبس|التكوير|الانفطار|المطففين|الانشقاق|البروج|الطارق|الأعلى|الغاشية|الفجر|البلد|الشمس|الليل|الضحى|الشرح|التين|العلق|القدر|البينة|الزلزلة|العاديات|القارعة|التكاثر|العصر|الهمزة|الفيل|قريش|الماعون|الكوثر|الكافرون|النصر|المسد|الإخلاص|الفلق|الناس".split("|");
+names.forEach((name,i) => el("chapter").add(new Option(name, i+1)));
+let verses, loadedFont, busy = false;
+const url = asset => "https://raw.githubusercontent.com/ali-ghamdan/quran-data-resources/" + packs.revision + "/" + asset.path;
+async function getAsset(cache, asset, download) {
+  const address = url(asset);
+  const cached = await cache.match(address);
+  if (cached) return cached.arrayBuffer();
+  if (!download) throw Error("نزّل بيانات هذه الرواية أولاً.");
+  const response = await fetch(address);
+  if (!response.ok) throw Error("تعذر تنزيل بيانات الرواية");
+  const bytes = await response.arrayBuffer();
+  const header = new TextEncoder().encode("blob " + bytes.byteLength + "\0");
+  const digest = await crypto.subtle.digest("SHA-1", await new Blob([header, bytes]).arrayBuffer());
+  const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2,"0")).join("");
+  if (bytes.byteLength !== asset.size || hash !== asset.sha) throw Error("بيانات التنزيل غير مكتملة أو مختلفة");
+  await cache.put(address, new Response(bytes));
+  return bytes;
+}
+async function load(download) {
+  if (busy) return;
+  busy = true;
+  el("layout").disabled = el("download").disabled = true;
+  verses = null;
+  preview();
+  const layout = el("layout").value;
+  const assets = packs.layouts[layout];
+  el("download").textContent = "تنزيل الرواية · " + (assets.reduce((a,b)=>a+b.size,0)/1048576).toFixed(1) + " MiB";
+  el("status").textContent = "جارٍ فتح بيانات الرواية…";
+  try {
+    const cache = await caches.open("quran-" + packs.revision);
+    const [data, font] = await Promise.all(assets.map(asset => getAsset(cache,asset,download)));
+    const face = await new FontFace("Mushaf",font).load();
+    if (loadedFont) document.fonts.delete(loadedFont);
+    document.fonts.add(face); loadedFont = face;
+    const index = new Map();
+    for (const row of JSON.parse(new TextDecoder().decode(data))) {
+      const key = row.chapter_id + "/" + row.verse_id;
+      if (!index.has(key)) index.set(key,[]);
+      index.get(key).push(row);
+    }
+    verses = index;
+    el("download").textContent = "الرواية محفوظة";
+  } catch (e) { el("status").textContent = e.message; }
+  finally { busy = false; el("layout").disabled = false; el("download").disabled = !!verses; if(verses) preview(); }
+}
+function render(number) {
+  const rows = verses.get(el("chapter").value + "/" + number);
+  if (!rows) throw Error("رقم الآية غير موجود في هذه السورة والرواية");
+  const lines = new Map();
+  for (const row of rows) {
+    if (!el("numbers").checked && row.type === "verse_number") continue;
+    const key = row.page_id + "/" + row.line_id;
+    if (!lines.has(key)) lines.set(key,[]);
+    lines.get(key).push(row.word);
+  }
+  const [w,h] = {"16:9":[1920,1080],"9:16":[1080,1920],"1:1":[1080,1080]}[el("ratio").value];
+  out.width=w; out.height=h;
+  const ctx=out.getContext("2d");
+  if(el("bg").value !== "transparent") {
+    ctx.fillStyle=el("bg").value==="green" ? "#00ff00" : el("paper").value;
+    ctx.fillRect(0,0,w,h);
+  }
+  ctx.direction="rtl"; ctx.textAlign="center"; ctx.textBaseline="alphabetic";
+  const text = Array.from(lines.values(), words=>words.join(" "));
+  ctx.font="100px Mushaf";
+  const metrics=text.map(line=>ctx.measureText(line));
+  const above=Math.max(1,...metrics.map(m=>m.actualBoundingBoxAscent));
+  const below=Math.max(1,...metrics.map(m=>m.actualBoundingBoxDescent));
+  const step=above+below+22, block=step*text.length-22;
+  const scale=Math.min(Math.min(w,h)*Number(el("size").value)/10000,w*.92/Math.max(...metrics.map(m=>m.width)),h*.92/block);
+  ctx.fillStyle=el("ink").value;
+  ctx.translate(w/2,h*.04+(h*.92-block*scale)*Number(el("position").value)/100);
+  ctx.scale(scale,scale);
+  text.forEach((line,i)=>ctx.fillText(line,0,above+i*step));
+}
+function range() {
+  const first=Number(el("verse").value), last=Number(el("last").value||first);
+  if (!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>286) throw Error("تحقق من نطاق الآيات");
+  for(let i=first;i<=last;i++) if(!verses.has(el("chapter").value+"/"+i)) throw Error("النطاق يتجاوز آيات السورة");
+  return [first,last];
+}
+function preview() {
+  el("save").disabled=el("add").disabled=true;
+  out.width=out.width;
+  if(!verses) return;
+  try {
+    const [first,last]=range(); render(first);
+    el("status").textContent="معاينة الآية " + first + " · عدد الصور " + (last-first+1);
+    el("save").disabled=false;
+    el("add").disabled=!window.AndroidPng || first!==last;
+  } catch(e) { el("status").textContent=e.message; }
+}
+el("save").onclick=async()=>{
+  try {
+    const [first,last]=range();
+    for(let i=first;i<=last;i++) {
+      render(i); const data=out.toDataURL();
+      if(window.AndroidPng) { if(!AndroidPng.save(data)) throw Error("تعذر حفظ الآية "+i); }
+      else { const a=document.createElement("a");a.href=data;a.download="ayah-"+i+".png";a.click(); }
+    }
+    preview(); el("status").textContent="اكتمل حفظ الصور";
+  } catch(e) { el("status").textContent=e.message; }
 };
-el("save").onclick=()=>{if(window.AndroidPng){window.AndroidPng.save(out.toDataURL("image/png"));return;}out.toBlob(blob=>{if(!blob)return;const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ayah.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);},"image/png");};
+el("add").onclick=()=>window.AndroidPng.add(out.toDataURL());
+el("layout").onchange=()=>load(false);
+el("download").onclick=()=>load(true);
+document.querySelectorAll("input,select:not(#layout)").forEach(e=>e.oninput=preview);
+load(false);
