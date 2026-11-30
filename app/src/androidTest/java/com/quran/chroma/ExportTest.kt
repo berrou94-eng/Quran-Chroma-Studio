@@ -88,6 +88,26 @@ class ExportTest {
             assertTrue(Color.red(frame.getPixel(frame.width/2,frame.height/2))>190)
             frame.recycle()
         } finally { trimmedReader.release(); context.contentResolver.delete(trimmed,null,null) }
+        val explicitFile=File(context.cacheDir,"timed-verse-output.mp4").apply { delete() }
+        val done=CountDownLatch(1)
+        var failure: Exception?=null
+        instrumentation.runOnMainSync {
+            com.berrou94.quranchromastudio.ExportEngine(context).exportVideoWithVerses(
+                base.toString(),clips.first().uri.toString(),500L,1250L,explicitFile.absolutePath,{},
+                { done.countDown() },{ failure=it;done.countDown() })
+        }
+        assertTrue(done.await(75,TimeUnit.SECONDS));assertNull(failure)
+        val fileReader=MediaMetadataRetriever()
+        try {
+            fileReader.setDataSource(explicitFile.absolutePath)
+            for((time,expected) in listOf(250000L to Color.BLUE,750000L to Color.RED,1500000L to Color.BLUE)) {
+                val frame=requireNotNull(fileReader.getFrameAtTime(time,MediaMetadataRetriever.OPTION_CLOSEST))
+                val pixel=frame.getPixel(frame.width/2,frame.height/2)
+                assertTrue(kotlin.math.abs(Color.red(pixel)-Color.red(expected))<70)
+                assertTrue(kotlin.math.abs(Color.blue(pixel)-Color.blue(expected))<70)
+                frame.recycle()
+            }
+        } finally { fileReader.release();explicitFile.delete() }
         for (file in listOf(base,green)) context.contentResolver.delete(file,null,null)
     }
 }

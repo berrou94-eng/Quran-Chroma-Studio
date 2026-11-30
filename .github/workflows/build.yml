@@ -30,9 +30,7 @@ jobs:
           "$SDKMANAGER" --version
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - run: gradle :app:assembleDebug --stacktrace
+      - run: ./gradlew :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: Quran-Chroma-Studio-debug
@@ -68,7 +66,7 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -W com.berrou94.quranchromastudio/.MainActivity
-            gradle :app:connectedDebugAndroidTest
+            ./gradlew :app:connectedDebugAndroidTest
 
       - name: Publish verified preview APK
         if: github.ref == 'refs/heads/main'
