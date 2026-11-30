@@ -34,6 +34,15 @@ class EditorTest {
         return result
     }
 
+    private fun until(web: WebView, condition: String) {
+        val expiry=android.os.SystemClock.elapsedRealtime()+30000
+        do {
+            if(js(web,condition)=="true") return
+            Thread.sleep(150)
+        } while(android.os.SystemClock.elapsedRealtime()<expiry)
+        fail("WebView condition failed: "+condition+" / "+js(web,"document.body.innerText.slice(-350)"))
+    }
+
     @Test fun localCreatorOpensAndRestoresProjectTiming() {
         val editorPrefs=context.getSharedPreferences("editor",Context.MODE_PRIVATE)
         editorPrefs.edit().clear().putString("clips","[[\"content://test/verse\",1000,3500,0.75,0.2,-0.3]]").commit()
@@ -50,13 +59,46 @@ class EditorTest {
         try {
             lateinit var web: WebView
             instrumentation.runOnMainSync { web=requireNotNull(webView(creator.window.decorView)) }
-            val end=android.os.SystemClock.elapsedRealtime()+30000
-            while(js(web,"Boolean(document.getElementById('download') && document.getElementById('download').onclick)")!="true" &&
-                android.os.SystemClock.elapsedRealtime()<end) Thread.sleep(200)
-            assertEquals("true",js(web,"Boolean(document.getElementById('download').onclick)"))
+            until(web,"Boolean(document.getElementById('download') && document.getElementById('download').onclick)")
             assertEquals("\"warsh\"",js(web,"document.getElementById('layout').value"))
             assertEquals("114",js(web,"document.getElementById('chapter').options.length"))
             assertEquals("true",js(web,"typeof AndroidPng.save === 'function' && typeof caches !== 'undefined'"))
+            // Serve CI-downloaded original files over the same request URLs and block all other remote requests.
+            // This exercises WebView CORS, package checks, Canvas, CacheStorage and the native PNG bridge.
+            val loader=androidx.webkit.WebViewAssetLoader.Builder().addPathHandler("/assets/",
+                androidx.webkit.WebViewAssetLoader.AssetsPathHandler(context)).build()
+            var requests=0
+            instrumentation.runOnMainSync {
+                web.webViewClient=object:android.webkit.WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, req: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                        loader.shouldInterceptRequest(req.url)?.let { return it }
+                        val name=req.url.lastPathSegment.orEmpty()
+                        if(req.url.host=="raw.githubusercontent.com" && name.matches(Regex("[A-Za-z0-9.-]+"))) {
+                            val data=runCatching { instrumentation.context.assets.open("quran-fixtures/"+name) }.getOrNull()
+                            if(data!=null) {
+                                synchronized(this@EditorTest) { requests++ }
+                                return android.webkit.WebResourceResponse("application/octet-stream",null,200,"OK",
+                                    mapOf("Access-Control-Allow-Origin" to "*"),data)
+                            }
+                        }
+                        return android.webkit.WebResourceResponse("text/plain","utf-8",404,"Unavailable",emptyMap(),null)
+                    }
+                }
+            }
+            for(layout in listOf("warsh","madinah-1439")) {
+                js(web,"document.getElementById('layout').value='$layout'; document.getElementById('layout').onchange();")
+                until(web,"!document.getElementById('download').disabled")
+                js(web,"document.getElementById('download').click()")
+                until(web,"!document.getElementById('save').disabled")
+                js(web,"document.getElementById('chapter').value='27'; document.getElementById('verse').value='17'; document.getElementById('verse').oninput()")
+                val pixels=js(web,"(function(){var c=document.getElementById('out'),p=c.getContext('2d').getImageData(0,0,c.width,c.height).data,n=0;for(var i=3;i<p.length;i+=4){if(p[i]>128)n++}return n>100 && p[3]===0})()")
+                assertEquals("ink and transparent background for "+layout,"true",pixels)
+                assertEquals("true",js(web,"AndroidPng.save(document.getElementById('out').toDataURL('image/png'))"))
+            }
+            val before=requests
+            instrumentation.runOnMainSync { web.reload() }
+            until(web,"Boolean(document.getElementById('save') && !document.getElementById('save').disabled)")
+            assertEquals(before,requests)
         } finally { close(creator) }
     }
 }
