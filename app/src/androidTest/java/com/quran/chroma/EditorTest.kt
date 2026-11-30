@@ -128,6 +128,8 @@ class EditorTest {
             instrumentation.runOnMainSync { web.reload() }
             until(web,"Boolean(document.getElementById('save') && !document.getElementById('save').disabled)")
             assertEquals(before,requests)
+            until(web,"document.readyState==='complete' && document.getElementById('auto-start').onclick && !document.getElementById('save').disabled ? true : false")
+            js(web,"window.addEventListener('error',function(e){document.getElementById('auto-info').textContent=e.message})")
             js(web,"document.getElementById('auto-start').click()")
             until(web,"document.getElementById('auto-review').children.length>0",150000)
             assertEquals("\"112\"",js(web,"document.getElementById('chapter').value"))

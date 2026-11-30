@@ -10,7 +10,7 @@ export function startCaptions(verseIndex,render) {
   const identity=()=>el("layout").value+"/"+el("chapter").value;
   let reviewed="";
   function show() {
-    review.replaceChildren();apply.disabled=true;reviewed=identity();
+    review.textContent="";apply.disabled=true;reviewed=identity();
     const index=verseIndex();
     if(!index || !transcript.length) return;
     const chapter=el("chapter").value;
