@@ -10,6 +10,7 @@ import java.io.File
 
 @UnstableApi
 class VideoExporter(private val context: Context) {
+    @Volatile private var cancelled = false
     private var transformer: Transformer? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val progressHolder = ProgressHolder()
@@ -27,8 +28,9 @@ class VideoExporter(private val context: Context) {
         handler.removeCallbacks(updater)
         transformer = null
     }
-    fun export(composition: Composition, finished: (String) -> Unit, failed: (String) -> Unit, bitrate: Int = 8_000_000, progress: (Int) -> Unit = {}) {
-        val file = File(context.cacheDir, "quran_" + System.currentTimeMillis() + ".mp4")
+    fun export(composition: Composition, finished: (String) -> Unit, failed: (String) -> Unit, bitrate: Int = 8_000_000, progress: (Int) -> Unit = {}, previewOnly: Boolean = false) {
+        cancelled = false
+        val file = File.createTempFile("quran_", ".mp4", context.cacheDir)
         outputFile = file
         progressCallback = progress
         val encoder = DefaultEncoderFactory.Builder(context)
@@ -40,7 +42,9 @@ class VideoExporter(private val context: Context) {
             .setEncoderFactory(encoder).addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                 stopTracking()
-                progressCallback(100)
+                if (previewOnly) { outputFile = null; finished(android.net.Uri.fromFile(file).toString()); return }
+                outputFile = null
+                Thread {
                 try {
                     if (Build.VERSION.SDK_INT >= 29) {
                         val values = ContentValues().apply {
@@ -52,15 +56,27 @@ class VideoExporter(private val context: Context) {
                         val resolver = context.contentResolver
                         val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: error("Cannot create output")
                         try {
-                            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("Cannot open output")
+                            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { input ->
+                                val buffer = ByteArray(128 * 1024)
+                                while (true) {
+                                    if (cancelled) throw java.io.InterruptedIOException()
+                                    val size = input.read(buffer); if (size < 0) break
+                                    out.write(buffer, 0, size)
+                                } } } ?: error("Cannot open output")
                             resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
                         } catch (e: Exception) { resolver.delete(uri, null, null); throw e }
                         file.delete()
-                        finished(uri.toString())
+                        handler.post { if (!cancelled) { progressCallback(100); finished(uri.toString()) } }
                     } else {
-                        finished(file.absolutePath)
+                        val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: context.filesDir
+                        val saved = File(dir,file.name)
+                        file.copyTo(saved, overwrite = false)
+                        val uri = androidx.core.content.FileProvider.getUriForFile(context,context.packageName+".exports",saved)
+                        handler.post { if (!cancelled) { progressCallback(100); finished(uri.toString()) } }
                     }
-                } catch (e: Exception) { failed(e.message ?: "Save failed") }
+                } catch (e: Exception) { handler.post { if (!cancelled) failed(e.message ?: "Save failed") } }
+                finally { file.delete() }
+                }.start()
             }
             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                 stopTracking()
@@ -70,5 +86,5 @@ class VideoExporter(private val context: Context) {
         }).build()
         try { transformer?.start(composition, file.absolutePath); handler.post(updater) } catch (e: Exception) { stopTracking(); file.delete(); failed(e.message ?: "Export failed") }
     }
-    fun cancel() { transformer?.cancel(); stopTracking(); outputFile?.delete(); outputFile = null }
+    fun cancel() { cancelled = true; transformer?.cancel(); stopTracking(); outputFile?.delete(); outputFile = null }
 }

@@ -76,6 +76,18 @@ class ExportTest {
                 }
             } finally { reader.release(); context.contentResolver.delete(result,null,null) }
         }
+        val trimmed = export(ChromaCompositor.create(context,base,null,ChromaSettings(),clips,
+            OutputSettings(height=480,fps=24,volume=75,fromMs=500,toMs=2500)))
+        val trimmedReader = MediaMetadataRetriever()
+        try {
+            trimmedReader.setDataSource(context,trimmed)
+            assertEquals("480",trimmedReader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
+            val ms=trimmedReader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+            assertTrue("trimmed duration=$ms",ms in 1900..2100)
+            val frame=trimmedReader.getFrameAtTime(250000, MediaMetadataRetriever.OPTION_CLOSEST)!!
+            assertTrue(Color.red(frame.getPixel(frame.width/2,frame.height/2))>190)
+            frame.recycle()
+        } finally { trimmedReader.release(); context.contentResolver.delete(trimmed,null,null) }
         for (file in listOf(base,green)) context.contentResolver.delete(file,null,null)
     }
 }

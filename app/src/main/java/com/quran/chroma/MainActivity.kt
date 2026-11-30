@@ -16,6 +16,9 @@ class MainActivity : Activity() {
     private var player: ExoPlayer? = null
     private var settings = ChromaSettings()
     private var exporter: VideoExporter? = null
+    private var previewFile: java.io.File? = null
+    private var options = OutputSettings()
+    private var sharedVideo: Uri? = null
     private var exportBitrate = 8_000_000
     private var base: Uri? = null
     private var chroma: Uri? = null
@@ -104,14 +107,29 @@ class MainActivity : Activity() {
                 .setNegativeButton("إغلاق", null)
                 .show()
         }
+        button("معاينة جميع الطبقات") {
+            val source = base
+            if (source != null && exporter == null) {
+                player?.pause()
+                val engine = VideoExporter(this)
+                exporter = engine
+                status.text = "جارٍ إعداد معاينة المونتاج…"
+                try {
+                    val composition = ChromaCompositor.create(this, source, chroma, settings, timeline.snapshot(), options.copy(height = 480))
+                    engine.export(composition, { value ->
+                        exporter = null
+                        val uri = Uri.parse(value)
+                        play(uri)
+                        previewFile?.delete(); previewFile = uri.path?.let { java.io.File(it) }
+                        status.text = "معاينة المونتاج"
+                    }, { error -> exporter = null; status.text = error }, bitrate = 2_000_000, previewOnly = true)
+                } catch (e: Exception) { exporter = null; status.text = e.message }
+            }
+        }
         button("جودة التصدير") {
-            val labels = arrayOf("عالية — 8 Mbps", "متوسطة — 4 Mbps", "حجم صغير — 2 Mbps")
-            val rates = intArrayOf(8_000_000, 4_000_000, 2_000_000)
-            android.app.AlertDialog.Builder(this).setTitle("معدل بت الفيديو")
-                .setSingleChoiceItems(labels, rates.indexOf(exportBitrate)) { dialog, index ->
-                    exportBitrate = rates[index]
-                    dialog.dismiss()
-                }.setNegativeButton("إلغاء", null).show()
+            showOutputSettings(this, options, exportBitrate, if (showingBase) player?.duration ?: 0L else 0L) { updated, rate ->
+                options = updated; exportBitrate = rate; saveProject()
+            }
         }
         button("تصدير الفيديو") {
             val b = base
@@ -124,9 +142,10 @@ class MainActivity : Activity() {
                 val engine = VideoExporter(this)
                 exporter = engine
                 try {
-                    engine.export(ChromaCompositor.create(this, b, c, settings, timeline.snapshot()), { uri ->
+                    engine.export(ChromaCompositor.create(this, b, c, settings, timeline.snapshot(), options), { uri ->
                         exporter = null
-                        status.text = "تم حفظ الفيديو: " + uri
+                        sharedVideo = Uri.parse(uri)
+                        status.text = "تم حفظ الفيديو"
                     }, { error ->
                         exporter = null
                         status.text = "تعذر التصدير: " + error
@@ -138,6 +157,13 @@ class MainActivity : Activity() {
             }
         }
         button("إلغاء التصدير") { exporter?.cancel(); exporter = null; status.text = "تم إلغاء التصدير" }
+        button("مشاركة آخر فيديو") {
+            sharedVideo?.let { uri ->
+                if (uri.scheme == "content") startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }, null))
+            } ?: Toast.makeText(this,"صدّر الفيديو أولاً",Toast.LENGTH_SHORT).show()
+        }
         setContentView(root)
         restoreProject()
         handler.post(ticker)
@@ -178,7 +204,9 @@ class MainActivity : Activity() {
         for (clip in timeline.snapshot()) clips.put(org.json.JSONArray().put(clip.uri.toString()).put(clip.startMs).put(clip.endMs))
         getSharedPreferences("editor", MODE_PRIVATE).edit()
             .putString("base", base?.toString()).putString("chroma", chroma?.toString())
-            .putInt("bitrate", exportBitrate).putString("clips", clips.toString())
+            .putInt("height", options.height).putInt("fps", options.fps).putInt("volume", options.volume)
+            .putLong("fromMs", options.fromMs).putLong("toMs", options.toMs)
+            .putString("lastExport", sharedVideo?.toString()).putInt("bitrate", exportBitrate).putString("clips", clips.toString())
             .putFloat("threshold", settings.threshold).putFloat("softness", settings.softness)
             .putFloat("scale", settings.scale).putFloat("x", settings.x).putFloat("y", settings.y)
             .putLong("offset", settings.offsetMs).putInt("keyColor", settings.keyColor).putFloat("opacity", settings.opacity).apply()
@@ -187,6 +215,9 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("editor", MODE_PRIVATE)
         base = prefs.getString("base", null)?.let(Uri::parse)
         chroma = prefs.getString("chroma", null)?.let(Uri::parse)
+        sharedVideo = prefs.getString("lastExport", null)?.let(Uri::parse)
+        options = OutputSettings(prefs.getInt("height",0),prefs.getInt("fps",0),prefs.getInt("volume",100),
+            prefs.getLong("fromMs",0),prefs.getLong("toMs",0))
         exportBitrate = prefs.getInt("bitrate", exportBitrate)
         settings = ChromaSettings(prefs.getFloat("threshold", .18f), prefs.getFloat("softness", .12f),
             prefs.getFloat("scale", 1f), prefs.getFloat("x", 0f), prefs.getFloat("y", 0f), prefs.getLong("offset", 0), prefs.getInt("keyColor", Color.GREEN), prefs.getFloat("opacity", 1f))
@@ -198,5 +229,5 @@ class MainActivity : Activity() {
         base?.let { play(it); player?.pause(); status.text = "تم فتح المشروع المحفوظ" }
     }
     override fun onStop() { saveProject(); player?.pause(); super.onStop() }
-    override fun onDestroy() { handler.removeCallbacks(ticker); exporter?.cancel(); player?.release(); super.onDestroy() }
+    override fun onDestroy() { handler.removeCallbacks(ticker); exporter?.cancel(); player?.release(); previewFile?.delete(); super.onDestroy() }
 }
