@@ -27,12 +27,18 @@ extern "C" JNIEXPORT void JNICALL Java_com_quran_chroma_LocalSpeech_close(JNIEnv
     whisper_free(session->ctx);
     delete session;
 }
-extern "C" JNIEXPORT jbyteArray JNICALL Java_com_quran_chroma_LocalSpeech_recognize(JNIEnv *env, jobject, jlong handle, jfloatArray pcm, jint count) {
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_quran_chroma_LocalSpeech_recognize(JNIEnv *env, jobject, jlong handle, jfloatArray pcm, jint count, jboolean fitContext) {
     auto *session = reinterpret_cast<Session*>(handle);
     if (count <= 0 || count > env->GetArrayLength(pcm)) return nullptr;
     std::vector<float> audio(count);
     env->GetFloatArrayRegion(pcm, 0, count, audio.data());
     auto p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+    if (fitContext) {
+        // Each encoder position covers 20 ms of 16 kHz audio. Keep two
+        // seconds of trailing context and round up to a whole second.
+        const int seconds = (count + 15999) / 16000;
+        p.audio_ctx = std::min(whisper_n_audio_ctx(session->ctx), 50 * std::max(8, seconds + 2));
+    }
     p.language = "ar";
     p.translate = false;
     p.no_context = true;

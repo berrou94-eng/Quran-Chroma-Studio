@@ -75,6 +75,7 @@ jobs:
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -W com.berrou94.quranchromastudio/.MainActivity
             ./gradlew :app:connectedDebugAndroidTest
+            adb logcat -d -s QuranSpeechBench:I
 
       - name: Publish verified preview APK
         if: github.ref == 'refs/heads/main'

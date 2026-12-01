@@ -37,6 +37,10 @@ export function startCaptions(verseIndex,render) {
   start.onclick=()=>{
     if(!verseIndex()) {info.textContent="نزّل حزمة الرواية أولاً";return;}
     if(busy) return;
+    if(transcript.length) {
+      window.captionEvent({type:"result",value:transcript});
+      return;
+    }
     transcript=[];show();busy=true;start.disabled=true;el("auto-cancel").disabled=false;
     info.textContent="جارٍ فتح النموذج…";api.start();
   };

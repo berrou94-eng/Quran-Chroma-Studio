@@ -20,7 +20,14 @@ class SpeechTest {
         assertEquals(LocalSpeech.MODEL_BYTES,model.length())
         val audio=File(context.cacheDir,"speech-fixture.mp3")
         fixture("qcs-recitation.mp3",audio)
-        val output=LocalSpeech().run(context,Uri.fromFile(audio)) {}
+        val uri=Uri.fromFile(audio)
+        val baselineStart=android.os.SystemClock.elapsedRealtime()
+        LocalSpeech(fitContext=false).run(context,uri) {}
+        val baselineMs=android.os.SystemClock.elapsedRealtime()-baselineStart
+        val optimizedStart=android.os.SystemClock.elapsedRealtime()
+        val output=LocalSpeech().run(context,uri) {}
+        val optimizedMs=android.os.SystemClock.elapsedRealtime()-optimizedStart
+        android.util.Log.i("QuranSpeechBench","baselineMs=$baselineMs optimizedMs=$optimizedMs")
         val text=(0 until output.length()).joinToString(" ") { output.getJSONArray(it).getString(2) }
         android.util.Log.i("QuranSpeechTest","transcript=$text segments=$output")
         val plain=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKD).replace(Regex("\\p{M}+"),"")

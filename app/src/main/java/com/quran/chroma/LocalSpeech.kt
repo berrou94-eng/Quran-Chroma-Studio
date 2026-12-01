@@ -15,9 +15,9 @@ import java.util.concurrent.CancellationException
 import javax.net.ssl.HttpsURLConnection
 
 /** All recognition runs on the audio track selected in the editor. Only model weights are downloaded. */
-class LocalSpeech {
+class LocalSpeech(private val fitContext: Boolean = true) {
     private external fun open(path: String): Long
-    private external fun recognize(handle: Long, pcm: FloatArray, count: Int): ByteArray?
+    private external fun recognize(handle: Long, pcm: FloatArray, count: Int, fitContext: Boolean): ByteArray?
     private external fun close(handle: Long)
     private external fun stop(handle: Long)
     private var handle = 0L
@@ -38,7 +38,9 @@ class LocalSpeech {
             decode(context,source) { pcm,count,offset ->
                 checkActive()
                 report("تحليل التلاوة عند الثانية ${offset/1000}…")
-                val bytes=recognize(h,pcm,count)
+                // A digital mute contains no speech. Test for exact silence so a quiet recitation is preserved.
+                if ((0 until count).all { pcm[it] == 0f }) return@decode
+                val bytes=recognize(h,pcm,count,fitContext)
                 checkActive()
                 requireNotNull(bytes) { "تعذرت معالجة الصوت" }
                 val duration=count*1000L/16000
