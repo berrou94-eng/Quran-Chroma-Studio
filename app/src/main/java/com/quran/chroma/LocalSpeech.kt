@@ -43,12 +43,20 @@ class LocalSpeech {
                 requireNotNull(bytes) { "تعذرت معالجة الصوت" }
                 val duration=count*1000L/16000
                 for(line in bytes.toString(Charsets.UTF_8).lineSequence()) {
-                    val fields=line.split('\t',limit=3)
-                    if(fields.size!=3) continue
+                    val fields=line.split('\t',limit=4)
+                    if(fields.size!=4) continue
                     val start=fields[0].toLong().coerceIn(0,duration)
                     val end=fields[1].toLong().coerceIn(0,duration)
-                    if(end>start && fields[2].isNotBlank())
-                        segments.put(JSONArray().put(offset+start).put(offset+end).put(fields[2].trim()))
+                    if(end<=start || fields[3].isBlank()) continue
+                    val words=JSONArray()
+                    for (pair in fields[2].split(',').filter { it.isNotEmpty() }) {
+                        val bounds=pair.split(':')
+                        val a=bounds.first().toLong()
+                        val b=bounds.last().toLong()
+                        words.put(JSONArray().put(if(a<0) -1L else offset+a.coerceIn(start,end))
+                            .put(if(b<0) -1L else offset+b.coerceIn(start,end)))
+                    }
+                    segments.put(JSONArray().put(offset+start).put(offset+end).put(fields[3].trim()).put(words))
                 }
             }
         } finally { synchronized(this) { handle=0L;close(h) } }

@@ -48,8 +48,30 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_quran_chroma_LocalSpeech_recogn
     for (int i=0; i<whisper_full_n_segments(session->ctx); ++i) {
         std::string text = whisper_full_get_segment_text(session->ctx,i);
         std::replace(text.begin(), text.end(), '\n',' ');
+        // Token text may split a UTF-8 character. Count whitespace-delimited
+        // words on the original bytes, without decoding token fragments.
+        std::string times;
+        bool inWord = false;
+        int64_t first = -1, last = -1;
+        auto finishWord = [&]() {
+            if (inWord) times += std::to_string(first * 10) + ":" + std::to_string(last * 10) + ",";
+            inWord = false;
+        };
+        for (int j = 0; j < whisper_full_n_tokens(session->ctx, i); ++j) {
+            auto token = whisper_full_get_token_data(session->ctx, i, j);
+            if (token.id >= whisper_token_eot(session->ctx)) continue;
+            const char *piece = whisper_full_get_token_text(session->ctx, i, j);
+            for (; *piece; ++piece) {
+                if (static_cast<unsigned char>(*piece) <= 32) { finishWord(); continue; }
+                if (!inWord) first = token.t0;
+                last = token.t1;
+                inWord = true;
+            }
+        }
+        finishWord();
+        std::replace(text.begin(), text.end(), '\t', ' ');
         lines += std::to_string(10*whisper_full_get_segment_t0(session->ctx,i)) + "\t" +
-            std::to_string(10*whisper_full_get_segment_t1(session->ctx,i)) + "\t" + text + "\n";
+            std::to_string(10*whisper_full_get_segment_t1(session->ctx,i)) + "\t" + times + "\t" + text + "\n";
     }
     auto result=env->NewByteArray(lines.size());
     if(result) env->SetByteArrayRegion(result,0,lines.size(),reinterpret_cast<const jbyte*>(lines.data()));

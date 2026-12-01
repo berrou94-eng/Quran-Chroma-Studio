@@ -43,7 +43,7 @@ export function align(segments,verses) {
   const ref=verses.flatMap(([number,text])=>tokens(text).map(word=>({number,word})));
   const output=[];
   let cursor=-1;
-  for(const [start,end,text] of segments) {
+  for(const [start,end,text,spans] of segments) {
     const heard=tokens(text);
     if(!heard.length || !ref.length || end<=start) continue;
     let prev=new Int16Array(ref.length+1);
@@ -78,15 +78,26 @@ export function align(segments,verses) {
       if(number!==null) output.push({number,start,end});
       continue;
     }
-    cursor=matches[matches.length-1][1];
-    let groups=[];
+    const groups=[];
     for(const [i,j] of matches) {
       const number=ref[j].number;
-      if(!groups.length || groups[groups.length-1].number!==number) groups.push({number,index:i});
+      const current=groups[groups.length-1];
+      if(current?.number===number) current.last=i;
+      else groups.push({number,first:i,last:i});
     }
-    for(let k=0;k<groups.length;k++) {
-      const group=groups[k],a=k===0?start:Math.round(start+(end-start)*group.index/heard.length);
-      const b=k+1===groups.length?end:Math.round(start+(end-start)*groups[k+1].index/heard.length);
+    const raw=text.trim().split(/\s+/);
+    const times=raw.length===spans?.length
+      ? raw.flatMap((word,i)=>tokens(word).map(()=>spans[i])) : [];
+    const valid=times.length===heard.length && times.every(([a,b],i)=>
+      Number.isFinite(a) && Number.isFinite(b) && a>=start && b>=a && b<=end &&
+      (!i || a>=times[i-1][1]));
+    // A phrase spanning two verses needs an observed boundary between them.
+    if(groups.length>1 && (!valid || groups.some(g=>times[g.last][1]<=times[g.first][0]))) continue;
+    cursor=matches[matches.length-1][1];
+    for(const group of groups) {
+      const timed=valid && times[group.last][1]>times[group.first][0];
+      const a=timed?times[group.first][0]:start;
+      const b=timed?times[group.last][1]:end;
       const last=output[output.length-1];
       if(last && last.number===group.number && a-last.end<750 && a>=last.start) last.end=b;
       else output.push({number:group.number,start:a,end:b});
