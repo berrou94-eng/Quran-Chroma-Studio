@@ -76,17 +76,28 @@ function render(number) {
   ctx.direction="rtl"; ctx.textAlign="center"; ctx.textBaseline="alphabetic";
   const text = Array.from(lines.values(), words=>words.join(" "));
   const custom=el("caption-face").value==="imported";
-  if(custom && !covers(text.join(" "))) throw Error("الخط المختار يفتقد محارف في هذه الآية؛ اختر خط الرواية.");
-  ctx.font=custom?"100px ImportedMushaf":"100px Mushaf";
+  const supported=custom && covers(text.join(" "));
+  ctx.font=supported?"100px ImportedMushaf":"100px Mushaf";
+  out.dataset.fontFallback=custom && !supported?"1":"0";
   const metrics=text.map(line=>ctx.measureText(line));
   const above=Math.max(1,...metrics.map(m=>m.actualBoundingBoxAscent));
   const below=Math.max(1,...metrics.map(m=>m.actualBoundingBoxDescent));
   const step=above+below+22, block=step*text.length-22;
-  const scale=Math.min(Math.min(w,h)*Number(el("size").value)/10000,w*.92/Math.max(...metrics.map(m=>m.width)),h*.92/block);
+  const withTitle=el("chapter-title").checked;
+  const titleHeight=withTitle?h*.09:0;
+  const scale=Math.min(Math.min(w,h)*Number(el("size").value)/10000,w*.92/Math.max(...metrics.map(m=>m.width)),(h*.92-titleHeight)/block);
   ctx.fillStyle=el("ink").value;
   const contentWidth=Math.max(...metrics.map(m=>m.width))*scale;
   const left=(w-contentWidth)*Number(el("horizontal").value)/100;
-  const top=h*.04+(h*.92-block*scale)*Number(el("position").value)/100;
+  const top=h*.04+titleHeight+(h*.92-titleHeight-block*scale)*Number(el("position").value)/100;
+  if(withTitle) {
+    const title="سورة "+el("chapter").selectedOptions[0].text;
+    ctx.save();
+    const face=custom && covers(title)?"ImportedMushaf":"sans-serif";
+    ctx.font=Math.round(Math.min(w,h)*.044)+"px "+face;
+    ctx.fillText(title,w/2,top-h*.02,w*.9);
+    ctx.restore();
+  }
   if(el("preset").value==="lower") {
     ctx.fillStyle="rgba(8,23,19,.82)";ctx.fillRect(0,Math.max(0,top-h*.018),w,block*scale+h*.036);
     ctx.fillStyle=el("ink").value;
@@ -113,6 +124,7 @@ function preview() {
   try {
     const [first,last]=range(); render(first);
     el("status").textContent="معاينة الآية " + first + " · عدد الصور " + (last-first+1);
+    if(out.dataset.fontFallback==="1") el("status").textContent+=" · استُخدم خط الرواية للآية لأن الخط المختار يفتقد بعض علاماتها.";
     el("save").disabled=false;
     el("add").disabled=!window.AndroidPng || first!==last;
   } catch(e) { el("status").textContent=e.message; }
@@ -149,16 +161,40 @@ el("preset").onchange=()=>{
   el("position").value=preset==="lower"?"90":"50";
   el("shadow").checked=preset==="gold";el("bg").value="transparent";preview();
 };
+const fontCache="caption-user-font-v1";
+const fontKey=new URL("./user-font",location.href).href;
+async function activateFont(bytes,name,selectIt) {
+  const check=coverage(bytes);
+  const face=await new FontFace("ImportedMushaf",bytes).load();
+  if(importedFont) document.fonts.delete(importedFont);
+  document.fonts.add(face);importedFont=face;covers=check;
+  const select=el("caption-face");select.options.length=1;
+  select.add(new Option(name,"imported"));
+  select.value=selectIt?"imported":"pack";preview();
+}
+let fontRevision=0;
+async function restoreFont() {
+  const revision=fontRevision;
+  try {
+    const response=await (await caches.open(fontCache)).match(fontKey);
+    if(!response) return;
+    const bytes=await response.arrayBuffer();
+    if(revision===fontRevision) await activateFont(bytes,decodeURIComponent(response.headers.get("X-Font-Name")||"OTF"),localStorage.captionFont==="imported");
+  } catch(e) { console.warn("Saved font unavailable",e); }
+}
+el("caption-face").addEventListener("change",()=>{ localStorage.captionFont=el("caption-face").value;preview(); });
 el("font-file").onchange=async()=>{
   try {
     const file=el("font-file").files[0];if(!file) return;
+    fontRevision++;
     if(file.size>16*1024*1024) throw Error("الحد الأقصى للخط 16 MB");
-    const bytes=await file.arrayBuffer(), check=coverage(bytes);
-    const face=await new FontFace("ImportedMushaf",bytes).load();
-    if(importedFont) document.fonts.delete(importedFont);
-    document.fonts.add(face);importedFont=face;covers=check;
-    const select=el("caption-face");select.options.length=1;select.add(new Option(file.name,"imported"));
-    select.value="imported";preview();
+    const bytes=await new Response(file).arrayBuffer();
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
+    const name=digest==="04ae5de10b80193e79a7c31d1fa38f115b60486eb1317569abc6a321802c3f00"?"المغربي · AALMAGHRIBI":file.name;
+    await activateFont(bytes,name,true);
+    await (await caches.open(fontCache)).put(fontKey,new Response(bytes,{headers:{"X-Font-Name":encodeURIComponent(name)}}));
+    localStorage.captionFont="imported";
   } catch(e) {el("status").textContent=e.message;}
 };
+restoreFont();
 startCaptions(()=>verses,render);
