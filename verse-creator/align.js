@@ -18,6 +18,27 @@ function alike(a,b) {
   }
   return errors+(longer.length-j)<=1 ? 1 : -2;
 }
+// Compare complete short readings without imposing the recognizer's word boundaries.
+function nearVerse(words, candidates) {
+  const phrase=words.join("");
+  if(phrase.length<8 || phrase.length>96) return null;
+  let best=0, runner=0, id=null;
+  for(const [key,text] of candidates) {
+    const target=tokens(text).join("");
+    const length=Math.max(phrase.length,target.length);
+    if(Math.abs(phrase.length-target.length)>length*.27) continue;
+    let prev=Array.from({length:target.length+1},(_,i)=>i);
+    for(let i=1;i<=phrase.length;i++) {
+      const row=[i];
+      for(let j=1;j<=target.length;j++) row.push(Math.min(row[j-1]+1,prev[j]+1,
+        prev[j-1]+Number(phrase[i-1]!==target[j-1])));
+      prev=row;
+    }
+    const score=1-prev[target.length]/length;
+    if(score>best) {runner=best;best=score;id=key;} else runner=Math.max(runner,score);
+  }
+  return best>=.79 && best-runner>=.12 ? id : null;
+}
 export function align(segments,verses) {
   const ref=verses.flatMap(([number,text])=>tokens(text).map(word=>({number,word})));
   const output=[];
@@ -52,7 +73,11 @@ export function align(segments,verses) {
       } else if(direction===2) i--; else j--;
     }
     matches.reverse();
-    if(matches.length<2 || best/(3*heard.length)<0.50) continue;
+    if(matches.length<2 || best/(3*heard.length)<0.50) {
+      const number=nearVerse(heard,verses);
+      if(number!==null) output.push({number,start,end});
+      continue;
+    }
     cursor=matches[matches.length-1][1];
     let groups=[];
     for(const [i,j] of matches) {
@@ -76,10 +101,13 @@ export function detectChapter(segments,verseIndex) {
   const wanted=new Map();
   for(let i=1;i<heard.length;i++) wanted.set(heard[i-1]+" "+heard[i],new Set());
   for(let i=2;i<heard.length;i++) wanted.set(heard.slice(i-2,i+1).join(" "),new Set());
-  if(wanted.size<2) return null;
+  const candidates=[];
+  const shortPassage=heard.join("").length<=96;
   for(const [reference,rows] of verseIndex) {
     const chapter=Number(reference.split("/")[0]);
-    const words=tokens(rows.filter(r=>r.type==="word").map(r=>r.word).join(" "));
+    const text=rows.filter(r=>r.type==="word").map(r=>r.word).join(" ");
+    if(shortPassage) candidates.push([chapter,text]);
+    const words=tokens(text);
     for(let i=1;i<words.length;i++) {
       wanted.get(words[i-1]+" "+words[i])?.add(chapter);
       if(i>=2) wanted.get(words.slice(i-2,i+1).join(" "))?.add(chapter);
@@ -89,7 +117,7 @@ export function detectChapter(segments,verseIndex) {
   for(const [phrase,chapters] of wanted) for(const chapter of chapters)
     votes.set(chapter,(votes.get(chapter)||0)+(phrase.split(" ").length-1)/chapters.size);
   const ranked=[...votes].sort((a,b)=>b[1]-a[1]);
-  if(!ranked.length) return null;
+  if(!ranked.length) return nearVerse(heard,candidates);
   const best=ranked[0],second=ranked[1]?.[1]||0;
-  return best[1]>=1.35 && best[1]-second>=0.75 && best[1]>=second*1.3 ? best[0] : null;
+  return best[1]>=1.35 && best[1]-second>=0.75 && best[1]>=second*1.3 ? best[0] : nearVerse(heard,candidates);
 }

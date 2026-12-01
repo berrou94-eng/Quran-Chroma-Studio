@@ -18,3 +18,11 @@ test("detects a distinctive opening and abstains when two surahs share it",()=>{
   assert.equal(detectChapter([[0,3000,"قل هو الله أحد"]],index),112);
   assert.equal(detectChapter([[0,3000,"قل أعوذ برب"]],index),null);
 });
+
+test("handles merged words in a distinctive short verse",()=>{
+  const rows=text=>text.split(" ").map(word=>({word,type:"word"}));
+  const index=new Map([["112/1",rows("قل هو الله أحد")],["2/1",rows("الم")]]);
+  const heard=[[0,2600,"قلهوالله احد"]];
+  assert.equal(detectChapter(heard,index),112);
+  assert.deepEqual(align(heard,verses),[{number:1,start:0,end:2600}]);
+});

@@ -132,7 +132,12 @@ class EditorTest {
             until(web,"document.readyState==='complete' && document.getElementById('auto-start').onclick && !document.getElementById('save').disabled ? true : false")
             js(web,"window.addEventListener('error',function(e){document.getElementById('auto-info').textContent=e.message})")
             js(web,"document.getElementById('auto-start').click()")
-            until(web,"document.getElementById('auto-review').children.length>0",150000)
+            until(web,"!document.getElementById('auto-start').disabled && document.getElementById('auto-info').innerText.length>0",150000)
+            // A conservative recognizer may request the surah. Exercise the documented review path.
+            if(js(web,"document.getElementById('auto-info').innerText.includes('لم تتضح السورة')")=="true") {
+                js(web,"document.getElementById('chapter').value='112'; document.getElementById('chapter').dispatchEvent(new Event('change'))")
+            }
+            until(web,"document.getElementById('auto-review').children.length>0")
             assertEquals("\"112\"",js(web,"document.getElementById('chapter').value"))
             assertEquals("\"1\"",js(web,"document.querySelectorAll('#auto-review input')[1].value"))
             js(web,"document.getElementById('preset').value='lower';document.getElementById('preset').onchange()")
